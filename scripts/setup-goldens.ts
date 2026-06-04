@@ -1,0 +1,228 @@
+/**
+ * Sets up observed-golden scenarios on a REAL test server (the bot must have
+ * admin) so we can (a) read Discord's own `raw` via permissionsFor and (b) let a
+ * non-admin sub-account try the actions to ground `effective`.
+ *
+ * Env (.env): DISCORD_TOKEN, GUILD_ID, TEST_MEMBER_ID (the sub-account's user id).
+ *
+ *   npm run setup-goldens -- setup <caseId>   # build one scenario, print raw + an effective checklist, leave it up
+ *   npm run setup-goldens -- cleanup          # delete every wg-* role/channel and reset the test member
+ *   npm run setup-goldens -- list             # list the available caseIds
+ *
+ * Scenarios are written against a DEFAULT @everyone (which already grants most
+ * perms), so each one DENIES specific bits to create its condition.
+ */
+import { ChannelType, Client, Events, GatewayIntentBits, OverwriteType } from 'discord.js';
+
+process.loadEnvFile();
+const TOKEN = process.env.DISCORD_TOKEN;
+const GUILD_ID = process.env.GUILD_ID;
+const TEST_MEMBER_ID = process.env.TEST_MEMBER_ID;
+if (!TOKEN) {
+  console.error('DISCORD_TOKEN missing in .env');
+  process.exit(1);
+}
+
+const PREFIX = 'wg-';
+
+/**
+ * @everyone (real defaults) already grants most perms, so conditions are made by
+ * DENY. `roles` are extra roles assigned to the subject (no base perms unless
+ * stated). `eval` picks the channel to measure (`thread` evaluates a child thread).
+ */
+const RECIPES = {
+  'OBS-VIEW-DENY': {
+    subject: 'member',
+    roles: [],
+    channel: { name: 'wg-view-deny', type: 'text' },
+    overwrites: [{ target: '@everyone', allow: [], deny: ['ViewChannel'] }],
+    eval: 'channel',
+    effective: ['チャンネルが見えるか(見えないはず)', '何か操作できるか(できないはず)'],
+  },
+  'OBS-LAYERED': {
+    subject: 'member',
+    roles: [
+      { key: 'r1', perms: [] },
+      { key: 'r2', perms: [] },
+    ],
+    channel: { name: 'wg-layered', type: 'text' },
+    overwrites: [
+      { target: '@everyone', allow: [], deny: ['SendMessages'] },
+      { target: 'r1', allow: ['SendMessages'], deny: [] },
+      { target: 'r2', allow: [], deny: ['ReadMessageHistory'] },
+      { target: 'subject', allow: ['ReadMessageHistory'], deny: [] },
+    ],
+    eval: 'channel',
+    effective: [
+      '送信できるか(r1 allow で可のはず)',
+      '過去ログが見えるか(subject allow で可のはず)',
+    ],
+  },
+  'OBS-THREAD-SEND': {
+    subject: 'member',
+    roles: [],
+    channel: { name: 'wg-thread-parent', type: 'text' },
+    overwrites: [{ target: '@everyone', allow: [], deny: ['SendMessagesInThreads'] }],
+    eval: 'thread',
+    effective: [
+      'スレッド内で送信できるか(SMIT 拒否なので不可のはず)',
+      '(親チャンネルでは)送信できるか(可のはず)',
+    ],
+  },
+  'OBS-ADMIN': {
+    subject: 'member',
+    roles: [{ key: 'admin', perms: ['Administrator'] }],
+    channel: { name: 'wg-admin', type: 'text' },
+    overwrites: [{ target: '@everyone', allow: [], deny: ['ViewChannel', 'SendMessages'] }],
+    eval: 'channel',
+    effective: ['拒否上書きがあっても見えて送信できるか(Admin で可のはず)'],
+  },
+  'OBS-OWNER': {
+    subject: 'owner',
+    roles: [],
+    channel: { name: 'wg-owner', type: 'text' },
+    overwrites: [{ target: '@everyone', allow: [], deny: ['ViewChannel', 'SendMessages'] }],
+    eval: 'channel',
+    effective: ['(オーナーのあなたで)拒否上書きがあっても見えて送信できるか(可のはず)'],
+  },
+  'OBS-VOICE-CONNECT': {
+    subject: 'member',
+    roles: [],
+    channel: { name: 'wg-voice-connect', type: 'voice' },
+    overwrites: [{ target: '@everyone', allow: [], deny: ['Connect'] }],
+    eval: 'channel',
+    effective: [
+      'ボイスに参加できるか(Connect 拒否なので不可のはず)',
+      '★ もし参加できたら Speak/Stream/画面共有ができるか(EP-DENY-CONNECT の真偽を決める)',
+    ],
+  },
+};
+
+async function findCategory(guild) {
+  const existing = guild.channels.cache.find(
+    (c) => c.type === ChannelType.GuildCategory && c.name === 'warden-goldens',
+  );
+  return (
+    existing ??
+    (await guild.channels.create({ name: 'warden-goldens', type: ChannelType.GuildCategory }))
+  );
+}
+
+function resolveOverwriteId(target, guild, roleIds, subjectId) {
+  if (target === '@everyone') return { id: guild.id, type: OverwriteType.Role };
+  if (target === 'subject') return { id: subjectId, type: OverwriteType.Member };
+  return { id: roleIds[target], type: OverwriteType.Role };
+}
+
+async function setup(client, caseId) {
+  const recipe = RECIPES[caseId];
+  if (!recipe) throw new Error(`unknown caseId: ${caseId} (try: list)`);
+  if (!GUILD_ID) throw new Error('GUILD_ID missing in .env');
+  const guild = await client.guilds.fetch(GUILD_ID);
+
+  const subjectId = recipe.subject === 'owner' ? guild.ownerId : TEST_MEMBER_ID;
+  if (!subjectId) throw new Error('TEST_MEMBER_ID missing in .env (the sub-account user id)');
+  const subject = await guild.members.fetch(subjectId);
+
+  // Create the recipe's roles and assign exactly them to the test member.
+  const roleIds = {};
+  for (const r of recipe.roles) {
+    const role = await guild.roles.create({
+      name: `${PREFIX}${caseId}-${r.key}`,
+      permissions: r.perms,
+    });
+    roleIds[r.key] = role.id;
+  }
+  if (recipe.subject === 'member') await subject.roles.set(Object.values(roleIds));
+
+  const category = await findCategory(guild);
+  const channel = await guild.channels.create({
+    name: recipe.channel.name,
+    type: recipe.channel.type === 'voice' ? ChannelType.GuildVoice : ChannelType.GuildText,
+    parent: category.id,
+  });
+  await channel.permissionOverwrites.set(
+    recipe.overwrites.map((o) => ({
+      ...resolveOverwriteId(o.target, guild, roleIds, subjectId),
+      allow: o.allow,
+      deny: o.deny,
+    })),
+  );
+
+  const evalChannel =
+    recipe.eval === 'thread'
+      ? await channel.threads.create({ name: 'wg-thread', autoArchiveDuration: 60 })
+      : channel;
+  const raw = evalChannel.permissionsFor(subject);
+
+  console.log(`\n=== ${caseId} を構築しました ===`);
+  console.log(`評価チャンネル: #${evalChannel.name} (${evalChannel.id})`);
+  console.log(`subject: ${recipe.subject} (${subjectId})`);
+  console.log(`\n[raw] permissionsFor (実サーバーの生計算):`);
+  console.log(JSON.stringify(raw ? raw.toArray() : null));
+  console.log(`\n[effective] サブ垢で実際に試して結果を教えてください:`);
+  for (const t of recipe.effective) console.log(`  - ${t}`);
+  console.log(`\n確認できたら: npm run setup-goldens -- cleanup\n`);
+}
+
+async function cleanup(client) {
+  if (!GUILD_ID) throw new Error('GUILD_ID missing in .env');
+  const guild = await client.guilds.fetch(GUILD_ID);
+  await guild.channels.fetch();
+  await guild.roles.fetch();
+
+  for (const ch of guild.channels.cache.values()) {
+    if (ch.name.startsWith(PREFIX) || ch.name === 'warden-goldens') {
+      await ch
+        .delete('warden goldens cleanup')
+        .catch((e) => console.error(`  del channel ${ch.name}:`, e?.message));
+    }
+  }
+  for (const role of guild.roles.cache.values()) {
+    if (role.name.startsWith(PREFIX)) {
+      await role
+        .delete('warden goldens cleanup')
+        .catch((e) => console.error(`  del role ${role.name}:`, e?.message));
+    }
+  }
+  if (TEST_MEMBER_ID) {
+    const m = await guild.members.fetch(TEST_MEMBER_ID).catch(() => null);
+    if (m) await m.roles.set([]).catch((e) => console.error('  reset member:', e?.message));
+  }
+  console.log('cleanup 完了 (wg-* と warden-goldens を削除、テストメンバーのロールをリセット)');
+}
+
+async function main() {
+  const [mode, caseId] = process.argv.slice(2);
+  if (mode === 'list') {
+    console.log('caseIds:', Object.keys(RECIPES).join(', '));
+    return;
+  }
+  if (mode !== 'setup' && mode !== 'cleanup') {
+    console.log('usage: npm run setup-goldens -- <setup <caseId> | cleanup | list>');
+    return;
+  }
+
+  const client = new Client({ intents: [GatewayIntentBits.Guilds] });
+  await client.login(TOKEN);
+  await new Promise((resolve) => {
+    client.once(Events.ClientReady, () => {
+      resolve(undefined);
+    });
+  });
+  try {
+    if (mode === 'setup') await setup(client, caseId);
+    else await cleanup(client);
+  } finally {
+    await client.destroy();
+  }
+}
+
+main()
+  .then(() => {
+    process.exit(0);
+  })
+  .catch((e) => {
+    console.error(e);
+    process.exit(1);
+  });

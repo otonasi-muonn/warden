@@ -19,6 +19,7 @@
     "mutation": "stryker run",
     "build": "tsc -p tsconfig.build.json",
     "observe": "tsx scripts/observe.ts",
+    "setup-goldens": "tsx scripts/setup-goldens.ts",
     "check": "npm run lint && npm run typecheck && npm run test",
     "prepare": "husky"
   },
