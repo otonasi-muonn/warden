@@ -22,7 +22,7 @@ import {
  */
 
 const NONE = 0n;
-const { ManageRoles, Administrator } = PermissionFlagsBits;
+const { ManageRoles } = PermissionFlagsBits;
 
 // AN-OVERBROAD ---------------------------------------------------------------
 
@@ -90,28 +90,18 @@ function detectEscalation(guild: Guild, complete: boolean): Finding[] {
       if (role.position >= ceiling) continue; // can only assign roles below the highest
       if (member.roleIds.includes(role.id)) continue; // already holds it
       // Only dangerous perms the member doesn't already have = a real escalation.
+      // Observed 2026-06-04: a ManageRoles member CAN assign a role below its highest position
+      // REGARDLESS of that role's permissions (incl. Administrator) — role *assignment* does not
+      // apply the "can't grant perms you don't have" rule that role *editing* does. So reaching ANY
+      // dangerous role (Administrator included) is a real escalation → HIGH.
       const gained = subtract(intersect(role.permissions, DANGEROUS), guildPerms);
-      // Non-admin escalation is a documented, real risk → HIGH.
-      const gainedNonAdmin = subtract(gained, Administrator);
-      if (gainedNonAdmin !== NONE) {
+      if (gained !== NONE) {
         out.push({
           ruleId: 'AN-ESCALATION',
           severity: 'high',
           targetIds: [member.userId, role.id],
-          permissions: toFlagNames(gainedNonAdmin),
+          permissions: toFlagNames(gained),
           message: `メンバー ${member.userId} はロール ${role.id} を付与でき昇格しうる（capability・誤設定とは限らない）`,
-        });
-      }
-      // Whether ManageRoles-only can assign an Administrator role is UNGROUNDED (likely false:
-      // Discord generally blocks granting perms you lack). Surface it (no false negative) but keep
-      // it OUT of the top tier until observed — don't put an unverified path in HIGH.
-      if (has(gained, Administrator)) {
-        out.push({
-          ruleId: 'AN-ESCALATION',
-          severity: 'medium',
-          targetIds: [member.userId, role.id],
-          permissions: ['Administrator'],
-          message: `メンバー ${member.userId} はロール ${role.id}（Administrator）を付与しうる — [未接地] ManageRoles のみで Admin ロールを付与できるかは未確認（過剰報告の可能性）`,
         });
       }
     }

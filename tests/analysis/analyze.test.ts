@@ -166,7 +166,7 @@ describe('AN-ESCALATION (member-aware)', () => {
     expect(ruled(analyzeGuild(g, { complete: true }), 'AN-ESCALATION')).toHaveLength(0);
   });
 
-  it('Administrator reachability is MEDIUM/[未接地], never HIGH (admin-role assignment ungrounded)', () => {
+  it('Administrator reachability is HIGH (assigning an admin role below your top is a real escalation — observed 2026-06-04)', () => {
     const g = guild({
       ownerId: 'nobody',
       everyone: perms('ViewChannel'),
@@ -176,13 +176,11 @@ describe('AN-ESCALATION (member-aware)', () => {
     });
     const esc = ruled(analyzeGuild(g, { complete: true }), 'AN-ESCALATION');
     expect(esc).toHaveLength(1);
-    expect(esc[0]?.severity).toBe('medium');
+    expect(esc[0]?.severity).toBe('high');
     expect(esc[0]?.permissions).toEqual(['Administrator']);
-    expect(esc[0]?.message).toContain('未接地');
-    expect(esc.some((f) => f.severity === 'high')).toBe(false);
   });
 
-  it('a role granting both non-admin danger and Administrator → HIGH (non-admin) + MEDIUM (admin)', () => {
+  it('a role granting both non-admin danger and Administrator → one HIGH finding listing both', () => {
     const g = guild({
       ownerId: 'nobody',
       everyone: perms('ViewChannel'),
@@ -196,9 +194,9 @@ describe('AN-ESCALATION (member-aware)', () => {
     const esc = ruled(analyzeGuild(g, { complete: true }), 'AN-ESCALATION').filter(
       (f) => f.targetIds[1] === 'both',
     );
-    expect(esc.map((f) => f.severity).sort()).toEqual(['high', 'medium']);
-    expect(esc.find((f) => f.severity === 'high')?.permissions).toEqual(['BanMembers']);
-    expect(esc.find((f) => f.severity === 'medium')?.permissions).toEqual(['Administrator']);
+    expect(esc).toHaveLength(1);
+    expect(esc[0]?.severity).toBe('high');
+    expect([...(esc[0]?.permissions ?? [])].sort()).toEqual(['Administrator', 'BanMembers']);
   });
 });
 
