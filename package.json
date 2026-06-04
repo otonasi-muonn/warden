@@ -21,6 +21,7 @@
     "observe": "tsx scripts/observe.ts",
     "setup-goldens": "tsx scripts/setup-goldens.ts",
     "report": "tsx src/cli/report.ts",
+    "audit": "tsx src/cli/audit.ts",
     "check": "npm run lint && npm run typecheck && npm run test",
     "prepare": "husky"
   },

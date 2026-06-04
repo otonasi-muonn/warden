@@ -221,6 +221,50 @@ async function smokeMatrix(client) {
   }
 }
 
+async function auditAnomalies(client) {
+  if (!GUILD_ID || !TEST_MEMBER_ID) throw new Error('GUILD_ID/TEST_MEMBER_ID required in .env');
+  const guild = await client.guilds.fetch(GUILD_ID);
+  const parent = (await findCategory(guild)).id;
+
+  // AN-DEAD-ROLE: dangerous role with no members.
+  await guild.roles.create({ name: 'wg-dead', permissions: ['BanMembers'] });
+
+  // AN-ESCALATION: ManageRoles role (higher) on the sub-account + a dangerous role below it.
+  const danger = await guild.roles.create({
+    name: 'wg-danger-low',
+    permissions: ['BanMembers'],
+    position: 1,
+  });
+  const mod = await guild.roles.create({
+    name: 'wg-mod',
+    permissions: ['ManageRoles'],
+    position: 3,
+  });
+  const sub = await guild.members.fetch(TEST_MEMBER_ID);
+  await sub.roles.add(mod);
+
+  // AN-ORPHAN-OVERWRITE: a channel overwrite for a role, then delete the role.
+  const temp = await guild.roles.create({ name: 'wg-temp', position: 1 });
+  const ch = await guild.channels.create({
+    name: 'wg-orphan-ch',
+    type: ChannelType.GuildText,
+    parent,
+  });
+  await ch.permissionOverwrites.set([
+    { id: temp.id, type: OverwriteType.Role, deny: ['ViewChannel'] },
+  ]);
+  await temp.delete('warden audit anomaly');
+
+  console.log('=== audit anomalies 配置 ===');
+  console.log('  wg-dead (BanMembers, 0 members) → AN-DEAD-ROLE');
+  console.log(
+    `  wg-mod(ManageRoles,pos3)→sub-account, wg-danger-low(BanMembers,pos1) → AN-ESCALATION (danger=${danger.id})`,
+  );
+  console.log('  wg-orphan-ch (孤児 role 上書き) → AN-ORPHAN-OVERWRITE');
+  console.log('  @everyone 既定の危険権限 → AN-OVERBROAD');
+  console.log('\nGUILD_MEMBERS インテントを有効化してから: npm run audit -- ' + GUILD_ID);
+}
+
 async function captureAll(client) {
   const out = {};
   for (const caseId of Object.keys(RECIPES)) {
@@ -269,7 +313,14 @@ async function main() {
     console.log('caseIds:', Object.keys(RECIPES).join(', '));
     return;
   }
-  const MODES = ['setup', 'cleanup', 'capture-all', 'keep-effective', 'smoke-matrix'];
+  const MODES = [
+    'setup',
+    'cleanup',
+    'capture-all',
+    'keep-effective',
+    'smoke-matrix',
+    'audit-anomalies',
+  ];
   if (!MODES.includes(mode)) {
     console.log(`usage: npm run setup-goldens -- <${MODES.join(' | ')} | list>`);
     return;
@@ -287,6 +338,7 @@ async function main() {
     else if (mode === 'capture-all') await captureAll(client);
     else if (mode === 'keep-effective') await keepEffective(client);
     else if (mode === 'smoke-matrix') await smokeMatrix(client);
+    else if (mode === 'audit-anomalies') await auditAnomalies(client);
     else await cleanup(client);
   } finally {
     await client.destroy();
