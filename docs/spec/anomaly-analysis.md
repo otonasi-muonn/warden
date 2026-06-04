@@ -65,7 +65,11 @@
 - `AN-ESCALATION`（member-aware）/ `AN-OVERBROAD`（実 @everyone の `MentionEveryone`）/ `AN-DEAD-ROLE` は**実データで正しく発火**。
 - **`AN-ORPHAN-OVERWRITE`(role) は実際には発生しない**: **Discord はロール削除時にそのロールのチャンネル上書きを自動削除する**
   （観測で確認）。→ 実用上の孤児は**退出メンバーの上書き**（こちらは残存する）。検出器は両対応のままだが、role 孤児は防御的扱い。
-- `AN-ESCALATION` の付与可否（[DESIGN]）はサブ垢で実際に付与を試すまで未確定。検出器は capability を過剰報告（安全側）。
+- `AN-ESCALATION` の付与可否（[DESIGN]）は**未確定のまま**。当初想定した **bot 単独での接地は不可**と判明
+  （2026-06-04 実証）: bot は自分の**最上位＝managed ロール**を、Administrator を持っていても**編集できない**
+  （`Missing Permissions`。admin はロール階層を bypass しない）。→ 接地には **owner が UI で bot を一時 de-admin**
+  するか、**サブ垢（ManageRoles 付与）で付与を試す**人手観測が要る。それまで検出器は capability を**過剰報告（安全側）**。
+  （signal-to-noise を上げるには確定が必要だが、偽陰性より偽陽性を選ぶ方針。）
 
 ## 4. 完全性コントラクト
 
