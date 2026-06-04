@@ -11,11 +11,12 @@ Discord 権限管理支援ツール。設計書は `docs/sekkei.md`、中核ア�
 | 整形              | `npm run format`（確認のみ `npm run format:check`）                                          |
 | 型チェック        | `npm run typecheck`                                                                          |
 | 単体・結合テスト  | `npm test`（監視 `npm run test:watch`）                                                      |
-| カバレッジ        | `npm run test:cov`（`src/engine/**` は 100% 必須）                                           |
-| ミューテーション  | `npm run mutation`（`src/engine` 限定、score ≥ 90%）                                         |
+| カバレッジ        | `npm run test:cov`（`src/engine/**`・`src/analysis/**` は 100% 必須）                        |
+| ミューテーション  | `npm run mutation`（`src/engine` + `src/analysis`、score ≥ 90%）                             |
 | ビルド            | `npm run build`                                                                              |
 | 一括チェック      | `npm run check`（lint + typecheck + test）                                                   |
 | 実サーバー実行    | `npm run report -- <guildId> <memberId> [channelId]`（実効権限を表示。要 `.env`）            |
+| 異常監査          | `npm run audit -- <guildId>`（権限異常を検出。要 GUILD_MEMBERS インテント・`.env`）          |
 | 観測/構築ヘルパー | `npm run observe` / `npm run setup-goldens`（実サーバー読み取り・ゴールデン構築。要 `.env`） |
 
 ## 設計上の不変条件（壊さないこと）
@@ -28,10 +29,11 @@ Discord 権限管理支援ツール。設計書は `docs/sekkei.md`、中核ア�
   `fetchActiveThreads()` を明示マージする。
 - **二出力**: 実効権限計算は `raw`（Discord API と一致＝差分テストのオラクル）と
   `effective`（暗黙の拒否を適用＝表示用）を分離する。不変条件 `effective ⊆ raw`。
-- **多層ゲートはエンジン限定**: 差分テスト・ミューテーション・カバレッジ 100% は中核エンジンにのみ課す。
-  M2(I/O アダプタ)・M3(UI) には適用せず契約テスト＋smoke に留める（過剰防止＝KISS）。
-- **実挙動ゴールデンの真値は観測由来**: `tests/golden/observed-discord-behavior.json` の期待値は
-  実 Discord クライアントの観測でのみ埋める。ドキュメント読みから埋めない（同じ誤読の再生産を防ぐ）。
+- **多層ゲートは純粋ロジック限定**: 差分テスト・ミューテーション・カバレッジ 100% は**純粋で誤りやすいコア
+  （`src/engine` + `src/analysis`）**に課す。I/O アダプタ（`src/fetch` orchestration）・CLI・UI には適用せず
+  契約テスト＋smoke に留める（過剰防止＝KISS）。`src/analysis/findings.ts` はデータのため exact-set テストで担保。
+- **真値は実 Discord 観測で接地**: 仕様の曖昧点・思い込みは実サーバー観測で確定する
+  （`tests/golden/real-server.test.ts`、`docs/spec/*` の接地ラベル）。ドキュメント読みだけで埋めない。
 
 ## スコープ
 

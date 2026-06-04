@@ -26,9 +26,11 @@ npm run check   # lint + typecheck + test
 
 - ✅ 開発基盤 + 実効権限計算エンジン（チャンネル/ギルド権限ビット。一次情報＋実サーバーで接地）
 - ✅ 状態取得層（discord.js → ドメイン Guild）+ 読み取り CLI
+- ✅ 異常解析層（決定論的検出: 広すぎる権限 / 権限昇格経路 / 孤児上書き / 死んだ危険ロール）
 
   ```bash
-  npm run report -- <guildId> <memberId> [channelId]   # 要 .env (DISCORD_TOKEN)
+  npm run report -- <guildId> <memberId> [channelId]   # 実効権限を表示
+  npm run audit  -- <guildId>                           # 権限異常を検出（要 GUILD_MEMBERS インテント）
   ```
 
-- ⬜ 可視化ダッシュボード（M3）/ 異常解析（M4）/ アプリコマンド権限（M-cmd）/ 操作層（M5）
+- ⬜ 可視化ダッシュボード（M3）/ アプリコマンド権限（M-cmd）/ 操作層（M5）/ AI 監査（M6）

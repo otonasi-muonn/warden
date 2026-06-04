@@ -87,4 +87,27 @@
   - インテント欠如は空返しでなく **fail-safe throw**。fixture は **roster 仮名化**。
 - **live smoke 実証**: thread が snapshot に出現（マージ成功）、timeout が fetch→engine で効く、退出メンバーは
   404 整形。stage は Community 限定でスキップ（CI 契約テストで網羅）。
-- **次**: M3 可視化（+ Playwright E2E）/ M4 異常解析 / M-cmd コマンド権限 / M5 操作層。
+
+---
+
+# M4 — 異常解析層（§5.4）
+
+- [x] Gate A: グラウンディング先行（ManageRoles 二重スコープ・付与上限・危険権限分割を一次情報接地で凍結）
+- [x] Gate B: 4 検出器 + analyzeGuild + engine `computeGuildPermissions`。TDD/property/100%cov/mutation 97%
+- [x] Gate C: audit CLI + live smoke
+- [x] Gate D: ドキュメント整合 + 最終チェック
+
+## レビュー (M4)
+
+- **成果**: 純粋な異常解析層（`analyzeGuild`）+ `npm run audit`。AN-OVERBROAD / AN-ESCALATION /
+  AN-ORPHAN-OVERWRITE / AN-DEAD-ROLE。engine 級の厳格さ（カバレッジ 100%・mutation 97%・差分 property）。
+- **レビュー2巡が偽陰性を 2 件是正**（安全ツールで最悪の誤りを未然に）:
+  - AN-ESCALATION の上限は付与者の**最上位ロール position**（複数ロール保持）。proxy だと取りこぼし → member-aware。
+  - **`ManageRoles` の二重スコープ**: ギルド付与 vs チャンネル「権限の管理」。昇格判定は上書き非適用の
+    **ギルドレベル権限**で（`computeGuildPermissions` 追加）、分割基準は「上書きで打ち消せるか」。
+- **mutation の学び**: `findings.ts`（データ）は module-load 起因で mutation 不可 → exact-set テストで担保し
+  mutate から除外。等価変異は Set/早期 throw へのリファクタで除去。
+- **live smoke + 実挙動接地**: escalation/overbroad/dead-role は実データで発火。**role 孤児上書きは Discord が
+  ロール削除時に自動削除**するため発生せず（観測）→ 実用上の孤児は退出メンバー。escalation の付与可否は
+  [DESIGN] のまま（検出器は安全側に過剰報告）。
+- **次**: M3 可視化（+ Playwright E2E）/ M-cmd コマンド権限 / M5 操作層 / M6 AI 監査。

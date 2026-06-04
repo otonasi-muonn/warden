@@ -58,6 +58,15 @@
 | `AN-ORPHAN-OVERWRITE` | 上書き対象 id が存在しないロール/退出メンバー                                                                                          | 低(hygiene)                      | role は任意・member は完全必須 | `[OFFICIAL]`                    |
 | `AN-DEAD-ROLE`        | メンバー 0 人なのに危険権限を持つロール（潜在ハザード＋ドリフト兆候）                                                                  | 低(latent)                       | 完全必須                       | `[DESIGN]`                      |
 
+### 実挙動の接地（live smoke 2026-06-04）
+
+実テストサーバーで `npm run audit` を実行し検出を確認:
+
+- `AN-ESCALATION`（member-aware）/ `AN-OVERBROAD`（実 @everyone の `MentionEveryone`）/ `AN-DEAD-ROLE` は**実データで正しく発火**。
+- **`AN-ORPHAN-OVERWRITE`(role) は実際には発生しない**: **Discord はロール削除時にそのロールのチャンネル上書きを自動削除する**
+  （観測で確認）。→ 実用上の孤児は**退出メンバーの上書き**（こちらは残存する）。検出器は両対応のままだが、role 孤児は防御的扱い。
+- `AN-ESCALATION` の付与可否（[DESIGN]）はサブ垢で実際に付与を試すまで未確定。検出器は capability を過剰報告（安全側）。
+
 ## 4. 完全性コントラクト
 
 `analyzeGuild(guild, { complete })`。`complete=false`（部分スナップショット）時は**メンバー依存検出器**
