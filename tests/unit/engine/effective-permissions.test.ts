@@ -251,7 +251,7 @@ describe('EP-THREAD-INHERIT + EP-THREAD-SEND — thread inherits parent overwrit
     );
   });
 
-  it('in a thread, SEND_MESSAGES present but SEND_MESSAGES_IN_THREADS absent still suppresses send-dependents', () => {
+  it('in a thread without SEND_MESSAGES_IN_THREADS, effective drops SEND_MESSAGES and its dependents', () => {
     const g = guild({
       ownerId: 'nobody',
       everyone: perms(
@@ -273,7 +273,58 @@ describe('EP-THREAD-INHERIT + EP-THREAD-SEND — thread inherits parent overwrit
       raw,
       perms('ViewChannel', 'SendMessages', 'ReadMessageHistory', 'EmbedLinks', 'AttachFiles'),
     );
-    // Governing send bit in a thread is SEND_MESSAGES_IN_THREADS (absent) → dependents dropped.
+    // Observed (2026-06-04): a SMIT-denied thread can't be posted to → SEND_MESSAGES dropped too.
+    expectPerms(effective, perms('ViewChannel', 'ReadMessageHistory'));
+  });
+});
+
+describe('EP-DENY-CONNECT — denying CONNECT in a voice channel bars participation', () => {
+  it('drops connect-dependent voice perms from effective but keeps text/view', () => {
+    const g = guild({
+      ownerId: 'nobody',
+      everyone: perms(
+        'ViewChannel',
+        'SendMessages',
+        'ReadMessageHistory',
+        'Connect',
+        'Speak',
+        'Stream',
+        'UseVAD',
+      ),
+      members: [member('u1', [])],
+      channels: [channel('c1', 'voice', [overwrite('g', 'role', NONE, perms('Connect'))])],
+    });
+
+    const { raw, effective } = computeChannelPermissions(g, 'u1', 'c1');
+    expectPerms(
+      raw,
+      perms('ViewChannel', 'SendMessages', 'ReadMessageHistory', 'Speak', 'Stream', 'UseVAD'),
+    );
+    // Observed (2026-06-04): can't join → Speak/Stream/UseVAD unusable; text-chat perms remain.
     expectPerms(effective, perms('ViewChannel', 'SendMessages', 'ReadMessageHistory'));
+  });
+
+  it('keeps voice perms when CONNECT is present', () => {
+    const g = guild({
+      ownerId: 'nobody',
+      everyone: perms('ViewChannel', 'Connect', 'Speak'),
+      members: [member('u1', [])],
+      channels: [channel('c1', 'voice')],
+    });
+
+    const { effective } = computeChannelPermissions(g, 'u1', 'c1');
+    expectPerms(effective, perms('ViewChannel', 'Connect', 'Speak'));
+  });
+
+  it('applies to stage channels as well', () => {
+    const g = guild({
+      ownerId: 'nobody',
+      everyone: perms('ViewChannel', 'Connect', 'Speak', 'RequestToSpeak'),
+      members: [member('u1', [])],
+      channels: [channel('c1', 'stage', [overwrite('g', 'role', NONE, perms('Connect'))])],
+    });
+
+    const { effective } = computeChannelPermissions(g, 'u1', 'c1');
+    expectPerms(effective, perms('ViewChannel'));
   });
 });

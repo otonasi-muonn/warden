@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { ALL, toFlagNames, type PermissionName } from '../../src/domain/permissions.js';
+import {
+  ALL,
+  has,
+  NONE,
+  PermissionFlagsBits,
+  toFlagNames,
+  type PermissionName,
+  type PermissionSet,
+} from '../../src/domain/permissions.js';
 import { computeChannelPermissions } from '../../src/engine/effective-permissions.js';
 import { channel, guild, member, overwrite, perms, role } from '../support/builders.js';
 
@@ -44,7 +52,6 @@ const EVERYONE_NAMES: PermissionName[] = [
   'ViewChannel',
 ];
 const EVERYONE = perms(...EVERYONE_NAMES);
-const NONE = 0n;
 
 const without = (...drop: PermissionName[]): PermissionName[] =>
   EVERYONE_NAMES.filter((n) => !drop.includes(n)).sort();
@@ -148,4 +155,42 @@ describe('grounding — engine.raw vs real Discord permissionsFor', () => {
       expect(toFlagNames(raw).sort()).toEqual(c.observedRaw);
     });
   }
+});
+
+/**
+ * GROUNDING (effective): the key behavioral facts a non-admin sub-account
+ * actually observed in the real client (2026-06-04). These corrected two
+ * spec-derived assumptions — the thread send-gate and EP-DENY-CONNECT.
+ */
+const effectiveOf = (id: string): PermissionSet => {
+  const c = cases.find((x) => x.id === id);
+  if (!c) throw new Error(`no case ${id}`);
+  return computeChannelPermissions(c.guild, 'u1', c.channelId).effective;
+};
+
+describe('grounding — engine.effective vs observed behavior', () => {
+  it('OBS-VIEW-DENY: 見えない → effective is empty', () => {
+    expect(effectiveOf('OBS-VIEW-DENY')).toBe(NONE);
+  });
+
+  it('OBS-LAYERED: 送れる・履歴見える', () => {
+    const e = effectiveOf('OBS-LAYERED');
+    expect(has(e, PermissionFlagsBits.SendMessages)).toBe(true);
+    expect(has(e, PermissionFlagsBits.ReadMessageHistory)).toBe(true);
+  });
+
+  it('OBS-THREAD-SEND: スレッド送信不可 → effective lacks SendMessages', () => {
+    expect(has(effectiveOf('OBS-THREAD-SEND'), PermissionFlagsBits.SendMessages)).toBe(false);
+  });
+
+  it('OBS-VOICE-CONNECT: 参加不可 → effective lacks Speak/Stream', () => {
+    const e = effectiveOf('OBS-VOICE-CONNECT');
+    expect(has(e, PermissionFlagsBits.Speak)).toBe(false);
+    expect(has(e, PermissionFlagsBits.Stream)).toBe(false);
+  });
+
+  it('OBS-ADMIN / OBS-OWNER: 全許可', () => {
+    expect(effectiveOf('OBS-ADMIN')).toBe(ALL);
+    expect(effectiveOf('OBS-OWNER')).toBe(ALL);
+  });
 });

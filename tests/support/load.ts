@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import { fromFlagNames, type PermissionName } from '../../src/domain/permissions.js';
 import type {
   Channel,
@@ -44,27 +43,6 @@ export interface JsonGuild {
   channels: JsonChannel[];
 }
 
-/** Expected outputs for an observed-behavior case, as flag-name arrays. */
-export interface JsonExpected {
-  raw: PermissionName[];
-  effective: PermissionName[];
-}
-
-export interface ObservedCase {
-  id: string;
-  ruleIds: string[];
-  description: string;
-  guild: JsonGuild;
-  memberId: string;
-  channelId: string;
-  /** `null` until the truth value is observed in a real Discord client (then pending). */
-  expected: JsonExpected | null;
-}
-
-export interface ObservedFile {
-  cases: ObservedCase[];
-}
-
 const parseOverwrite = (o: JsonOverwrite): ChannelOverwrite => ({
   id: o.id,
   type: o.type,
@@ -105,7 +83,3 @@ export const parseGuild = (j: JsonGuild): Guild => ({
   members: j.members.map(parseMember),
   channels: j.channels.map(parseChannel),
 });
-
-/** Load and parse an observed-behavior golden file from disk. */
-export const loadObservedFile = (url: URL): ObservedFile =>
-  JSON.parse(readFileSync(url, 'utf8')) as ObservedFile;

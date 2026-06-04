@@ -53,9 +53,12 @@
 - **ミューテーション 98.80%**（81 killed + 1 timeout, 1 survived）。差分テスト単独で 40 変異を撃墜。
   唯一の生存は `isTimedOut` の `=== undefined` ガード（型ナローイングに必須・Date.parse(undefined)=NaN
   により挙動同一＝**等価変異**で撃墜不能）。コードにコメントで明記済み。
-- **ユーザー依存の残タスク**: `tests/golden/observed-discord-behavior.json` の 6 ケースの
-  `expected` を**実 Discord クライアント観測**で充足する（特に `OBS-VOICE-CONNECT` は
-  `EP-DENY-CONNECT` [SEKKEI] の真偽を確定するために必要）。充足までは pending。
+- **実サーバー接地 完了 (2026-06-04)**: Bot + サブ垢で 6 シナリオを実サーバーに構築し観測。
+  - `raw`: 実サーバーの `permissionsFor` と全 6 ケース完全一致（`tests/golden/real-server.test.ts`）。
+  - `effective`: 観測が**仕様の誤りを 2 件是正**。(1) SMIT 拒否スレッドは投稿不可 → `effective` は
+    `SendMessages` も除去。(2) `EP-DENY-CONNECT` は実在（Connect 拒否 voice は参加不可）→ 実装。
+  - 合成 `observed-discord-behavior.json` は実サーバーテストに置換し削除。
+  - ヘルパー: `npm run observe` / `npm run setup-goldens`（トークンは gitignore の `.env`、要再発行）。
 - **次マイルストーン**: M2 状態取得層（discord.js アダプタ）/ M3 可視化（+ Playwright E2E）/
   M-cmd コマンド権限 / M4 異常解析。
 - **CI 未検証点**: GitHub Actions はローカルから実行不可。ジョブが回す全コマンド

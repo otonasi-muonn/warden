@@ -136,27 +136,31 @@ def compute_permissions(member, channel):
    **`effective = raw ∩ {VIEW_CHANNEL, READ_MESSAGE_HISTORY}`**。
    _根拠_: 「Timed out members will temporarily lose all permissions except VIEW_CHANNEL and
    READ_MESSAGE_HISTORY. Owners and admin users … are exempt.」（exempt は手順 1 で処理済み）
-4. **`EP-DENY-SEND`** `[OFFICIAL]`: 送信支配ビットが `raw` に無ければ、
+4. **`EP-DENY-SEND` / `EP-THREAD-SEND`** `[OFFICIAL+OBS]`: 送信支配ビットが `raw` に無ければ、
    **`{MENTION_EVERYONE, SEND_TTS_MESSAGES, ATTACH_FILES, EMBED_LINKS}` を `effective` から除去**。
    - 送信支配ビット = 通常テキスト系チャンネル: `SEND_MESSAGES` /
-     **スレッド: `SEND_MESSAGES_IN_THREADS`**（`EP-THREAD-SEND`）。
+     **スレッド: `SEND_MESSAGES_IN_THREADS`**。
+   - **スレッドで送信支配ビット(SMIT)が無い場合は `SEND_MESSAGES` 自体も `effective` から除去する**
+     （スレッドの送信を支配しないため。**実観測 2026-06-04: SMIT 拒否のスレッドには投稿できない**）。
      _根拠_: 「Denying SEND_MESSAGES implicitly denies MENTION_EVERYONE, SEND_TTS_MESSAGES,
      ATTACH_FILES, and EMBED_LINKS」／スレッドは「SEND_MESSAGES is not inherited … require
-     SEND_MESSAGES_IN_THREADS」。
-5. **`EP-DENY-CONNECT`** `[SEKKEI]`: 音声/ステージで `raw` に `CONNECT` が無ければ、他の音声系権限
-   （`SPEAK`/`STREAM`/`PRIORITY_SPEAKER`/`MUTE_MEMBERS` 等）を除去。
-   **※公式テキスト未確認 → 実挙動ゴールデンで真値確認するまで `it.todo`/skip 扱い**。除去対象集合も観測で確定。
+     SEND_MESSAGES_IN_THREADS」＋実挙動観測。
+5. **`EP-DENY-CONNECT`** `[OBS]`: 音声/ステージで `raw` に `CONNECT` が無ければ、**参加が不可能になり**、
+   接続を要する音声系権限 `{SPEAK, STREAM, PRIORITY_SPEAKER, USE_VAD, REQUEST_TO_SPEAK,
+USE_EMBEDDED_ACTIVITIES, USE_SOUNDBOARD, USE_EXTERNAL_SOUNDS}` を `effective` から除去する。
+   _根拠_: **実観測 2026-06-04: CONNECT 拒否の音声チャンネルには参加できない**（=これらの行為が成立しない）。
+   **MUTE/DEAFEN/MOVE_MEMBERS は自分の接続を要しない（未観測）ため除去対象に含めない**。
 
 ### `effective` 規則 ID 一覧
 
-| ID                | 層        | 接地         | 要点                                                        |
-| ----------------- | --------- | ------------ | ----------------------------------------------------------- |
-| `EP-EXEMPT`       | effective | `[OFFICIAL]` | owner/admin は縮小免除（`effective = ALL`）                 |
-| `EP-DENY-VIEW`    | effective | `[OFFICIAL]` | `VIEW_CHANNEL` 無し → `effective = NONE`                    |
-| `EP-TIMEOUT`      | effective | `[OFFICIAL]` | timeout 中 → `VIEW_CHANNEL`/`READ_MESSAGE_HISTORY` のみ残す |
-| `EP-DENY-SEND`    | effective | `[OFFICIAL]` | 送信支配ビット無し → 付随 4 権限を除去                      |
-| `EP-THREAD-SEND`  | effective | `[OFFICIAL]` | スレッドの送信支配ビットは `SEND_MESSAGES_IN_THREADS`       |
-| `EP-DENY-CONNECT` | effective | `[SEKKEI]`   | 音声 `CONNECT` 無し → 他音声系除去（**観測で確認**）        |
+| ID                | 層        | 接地             | 要点                                                             |
+| ----------------- | --------- | ---------------- | ---------------------------------------------------------------- |
+| `EP-EXEMPT`       | effective | `[OFFICIAL]`     | owner/admin は縮小免除（`effective = ALL`）                      |
+| `EP-DENY-VIEW`    | effective | `[OFFICIAL]`     | `VIEW_CHANNEL` 無し → `effective = NONE`                         |
+| `EP-TIMEOUT`      | effective | `[OFFICIAL]`     | timeout 中 → `VIEW_CHANNEL`/`READ_MESSAGE_HISTORY` のみ残す      |
+| `EP-DENY-SEND`    | effective | `[OFFICIAL]`     | 送信支配ビット無し → 付随 4 権限を除去                           |
+| `EP-THREAD-SEND`  | effective | `[OFFICIAL+OBS]` | スレッド送信支配は `SMIT`。SMIT 無しなら `SEND_MESSAGES` も除去  |
+| `EP-DENY-CONNECT` | effective | `[OBS]`          | 音声 `CONNECT` 無し → 参加不可、接続要の音声系を除去（実観測済） |
 
 ---
 
@@ -176,5 +180,6 @@ def compute_permissions(member, channel):
 ## 5. 凍結ステータス
 
 - `[OFFICIAL]` 規則は本書をもって**凍結**。変更は出典の更新確認を伴う場合のみ。
-- `[SEKKEI]` 規則（`EP-DENY-CONNECT`）は**暫定**。実挙動ゴールデンの観測結果で確定/修正する。
+- `[OBS]` / `[OFFICIAL+OBS]` 規則（`EP-DENY-CONNECT`・`EP-THREAD-SEND` の `SEND_MESSAGES` 除去）は
+  **実 Discord クライアントの観測（2026-06-04, サブ垢）で確定済み**。`tests/golden/real-server-raw.test.ts` が接地。
 - 本書を変更したら、対応するテスト ID と `tasks/todo.md` を同期すること。

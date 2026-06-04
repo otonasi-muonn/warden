@@ -24,8 +24,14 @@ export interface ChannelPermissions {
   readonly effective: PermissionSet;
 }
 
-const { Administrator, ViewChannel, SendMessages, SendMessagesInThreads, ReadMessageHistory } =
-  PermissionFlagsBits;
+const {
+  Administrator,
+  ViewChannel,
+  SendMessages,
+  SendMessagesInThreads,
+  ReadMessageHistory,
+  Connect,
+} = PermissionFlagsBits;
 
 /** Permissions implicitly denied when the governing send bit is absent (EP-DENY-SEND). */
 const SEND_DEPENDENTS: PermissionSet =
@@ -33,6 +39,17 @@ const SEND_DEPENDENTS: PermissionSet =
   PermissionFlagsBits.SendTTSMessages |
   PermissionFlagsBits.AttachFiles |
   PermissionFlagsBits.EmbedLinks;
+
+/** Voice/stage perms that require being connected; voided when CONNECT is denied (EP-DENY-CONNECT). */
+const VOICE_CONNECT_DEPENDENT: PermissionSet =
+  PermissionFlagsBits.Speak |
+  PermissionFlagsBits.Stream |
+  PermissionFlagsBits.PrioritySpeaker |
+  PermissionFlagsBits.UseVAD |
+  PermissionFlagsBits.RequestToSpeak |
+  PermissionFlagsBits.UseEmbeddedActivities |
+  PermissionFlagsBits.UseSoundboard |
+  PermissionFlagsBits.UseExternalSounds;
 
 /** The only permissions a timed-out member retains (EP-TIMEOUT). */
 const TIMEOUT_ALLOWED: PermissionSet = union(ViewChannel, ReadMessageHistory);
@@ -124,12 +141,22 @@ function deriveEffective(
   let effective = raw;
   if (timedOut) effective = intersect(effective, TIMEOUT_ALLOWED); // EP-TIMEOUT
 
-  // EP-DENY-SEND, with the thread send-gate (EP-THREAD-SEND).
-  const sendBit = channelType === 'thread' ? SendMessagesInThreads : SendMessages;
-  if (!has(raw, sendBit)) effective = subtract(effective, SEND_DEPENDENTS);
+  // EP-DENY-SEND (+ EP-THREAD-SEND): the send-governing bit is SEND_MESSAGES_IN_THREADS
+  // in a thread, SEND_MESSAGES otherwise. When it is absent the member cannot send, so
+  // drop the send-dependent perms — and in a thread also drop SEND_MESSAGES itself, which
+  // does not govern thread sending (observed: a SMIT-denied thread cannot be posted to).
+  const inThread = channelType === 'thread';
+  const sendBit = inThread ? SendMessagesInThreads : SendMessages;
+  if (!has(raw, sendBit)) {
+    effective = subtract(effective, SEND_DEPENDENTS);
+    if (inThread) effective = subtract(effective, SendMessages);
+  }
 
-  // EP-DENY-CONNECT [SEKKEI] is deliberately NOT applied: it is unverified against
-  // a real client. See spec §5 — implement only once the observed golden confirms it.
+  // EP-DENY-CONNECT: denying CONNECT in a voice/stage channel bars participation
+  // (observed: cannot join → cannot speak/stream/...). Drop the connect-dependent perms.
+  if ((channelType === 'voice' || channelType === 'stage') && !has(raw, Connect)) {
+    effective = subtract(effective, VOICE_CONNECT_DEPENDENT);
+  }
   return effective;
 }
 

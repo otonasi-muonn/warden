@@ -142,8 +142,8 @@ const cases: Case[] = [
     member: 'plain',
     channel: 'thread-1',
     raw: ['ViewChannel', 'SendMessages', 'ReadMessageHistory', 'EmbedLinks', 'Connect', 'Speak'],
-    // Thread send-gate is SEND_MESSAGES_IN_THREADS (absent) → EmbedLinks suppressed though SendMessages present.
-    effective: ['ViewChannel', 'SendMessages', 'ReadMessageHistory', 'Connect', 'Speak'],
+    // Thread send-gate is SEND_MESSAGES_IN_THREADS (absent) → SendMessages + EmbedLinks dropped.
+    effective: ['ViewChannel', 'ReadMessageHistory', 'Connect', 'Speak'],
   },
 ];
 
