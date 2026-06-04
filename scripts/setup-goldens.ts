@@ -114,7 +114,7 @@ function resolveOverwriteId(target, guild, roleIds, subjectId) {
   return { id: roleIds[target], type: OverwriteType.Role };
 }
 
-async function setup(client, caseId) {
+async function setupOne(client, caseId) {
   const recipe = RECIPES[caseId];
   if (!recipe) throw new Error(`unknown caseId: ${caseId} (try: list)`);
   if (!GUILD_ID) throw new Error('GUILD_ID missing in .env');
@@ -153,16 +153,34 @@ async function setup(client, caseId) {
     recipe.eval === 'thread'
       ? await channel.threads.create({ name: 'wg-thread', autoArchiveDuration: 60 })
       : channel;
-  const raw = evalChannel.permissionsFor(subject);
+  // Re-fetch (force) so permissionsFor sees the just-assigned roles, not a stale cache.
+  const freshSubject = await guild.members.fetch({ user: subjectId, force: true });
+  const raw = evalChannel.permissionsFor(freshSubject);
+  return { recipe, evalChannel, subjectId, rawNames: raw ? raw.toArray() : null };
+}
 
+async function setupMode(client, caseId) {
+  const { recipe, evalChannel, subjectId, rawNames } = await setupOne(client, caseId);
   console.log(`\n=== ${caseId} を構築しました ===`);
   console.log(`評価チャンネル: #${evalChannel.name} (${evalChannel.id})`);
   console.log(`subject: ${recipe.subject} (${subjectId})`);
   console.log(`\n[raw] permissionsFor (実サーバーの生計算):`);
-  console.log(JSON.stringify(raw ? raw.toArray() : null));
+  console.log(JSON.stringify(rawNames));
   console.log(`\n[effective] サブ垢で実際に試して結果を教えてください:`);
   for (const t of recipe.effective) console.log(`  - ${t}`);
   console.log(`\n確認できたら: npm run setup-goldens -- cleanup\n`);
+}
+
+async function captureAll(client) {
+  const out = {};
+  for (const caseId of Object.keys(RECIPES)) {
+    const { rawNames } = await setupOne(client, caseId);
+    out[caseId] = rawNames;
+    console.log(`captured ${caseId}`);
+  }
+  await cleanup(client);
+  console.log('\n=== RAW (全ケース。実サーバーの permissionsFor) ===');
+  console.log(JSON.stringify(out, null, 2));
 }
 
 async function cleanup(client) {
@@ -198,8 +216,8 @@ async function main() {
     console.log('caseIds:', Object.keys(RECIPES).join(', '));
     return;
   }
-  if (mode !== 'setup' && mode !== 'cleanup') {
-    console.log('usage: npm run setup-goldens -- <setup <caseId> | cleanup | list>');
+  if (mode !== 'setup' && mode !== 'cleanup' && mode !== 'capture-all') {
+    console.log('usage: npm run setup-goldens -- <setup <caseId> | capture-all | cleanup | list>');
     return;
   }
 
@@ -211,7 +229,8 @@ async function main() {
     });
   });
   try {
-    if (mode === 'setup') await setup(client, caseId);
+    if (mode === 'setup') await setupMode(client, caseId);
+    else if (mode === 'capture-all') await captureAll(client);
     else await cleanup(client);
   } finally {
     await client.destroy();
