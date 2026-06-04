@@ -182,6 +182,45 @@ async function keepEffective(client) {
   console.log('\nサブ垢で各チャンネルを実際に試してください。終わったら cleanup。');
 }
 
+async function smokeMatrix(client) {
+  if (!GUILD_ID || !TEST_MEMBER_ID) throw new Error('GUILD_ID/TEST_MEMBER_ID required in .env');
+  const guild = await client.guilds.fetch(GUILD_ID);
+  const parent = (await findCategory(guild)).id;
+  const mk = (name, type) =>
+    guild.channels.create({ name: `${PREFIX}smoke-${name}`, type, parent });
+  const tryMk = async (name, type) => {
+    try {
+      return await mk(name, type);
+    } catch (e) {
+      console.log(
+        `skip ${name} (${e?.rawError?.message ?? e?.message ?? String(e)}) — Community 限定`,
+      );
+      return null;
+    }
+  };
+
+  const text = await mk('text', ChannelType.GuildText);
+  await mk('voice', ChannelType.GuildVoice);
+  await tryMk('stage', ChannelType.GuildStageVoice); // Community 限定
+  await tryMk('forum', ChannelType.GuildForum); // Community 限定
+  const thread = await text.threads.create({
+    name: `${PREFIX}smoke-thread`,
+    autoArchiveDuration: 60,
+  });
+
+  const member = await guild.members.fetch(TEST_MEMBER_ID);
+  await member.timeout(5 * 60 * 1000, 'warden smoke');
+
+  console.log('=== smoke matrix 配置 ===');
+  console.log('member (5分 timeout):', TEST_MEMBER_ID);
+  console.log('thread id:', thread.id, '(これが report に出れば fetchActiveThreads マージ成功)');
+  await guild.channels.fetch();
+  for (const ch of guild.channels.cache.values()) {
+    if (ch.name.startsWith(`${PREFIX}smoke-`))
+      console.log(`${ch.name}\t${ch.id}\t(type ${ch.type})`);
+  }
+}
+
 async function captureAll(client) {
   const out = {};
   for (const caseId of Object.keys(RECIPES)) {
@@ -216,9 +255,12 @@ async function cleanup(client) {
   }
   if (TEST_MEMBER_ID) {
     const m = await guild.members.fetch(TEST_MEMBER_ID).catch(() => null);
-    if (m) await m.roles.set([]).catch((e) => console.error('  reset member:', e?.message));
+    if (m) {
+      await m.roles.set([]).catch((e) => console.error('  reset member:', e?.message));
+      await m.timeout(null).catch((e) => console.error('  clear timeout:', e?.message));
+    }
   }
-  console.log('cleanup 完了 (wg-* と warden-goldens を削除、テストメンバーのロールをリセット)');
+  console.log('cleanup 完了 (wg-* と warden-goldens を削除、メンバーのロール/timeout をリセット)');
 }
 
 async function main() {
@@ -227,15 +269,9 @@ async function main() {
     console.log('caseIds:', Object.keys(RECIPES).join(', '));
     return;
   }
-  if (
-    mode !== 'setup' &&
-    mode !== 'cleanup' &&
-    mode !== 'capture-all' &&
-    mode !== 'keep-effective'
-  ) {
-    console.log(
-      'usage: npm run setup-goldens -- <setup <caseId> | capture-all | keep-effective | cleanup | list>',
-    );
+  const MODES = ['setup', 'cleanup', 'capture-all', 'keep-effective', 'smoke-matrix'];
+  if (!MODES.includes(mode)) {
+    console.log(`usage: npm run setup-goldens -- <${MODES.join(' | ')} | list>`);
     return;
   }
 
@@ -250,6 +286,7 @@ async function main() {
     if (mode === 'setup') await setupMode(client, caseId);
     else if (mode === 'capture-all') await captureAll(client);
     else if (mode === 'keep-effective') await keepEffective(client);
+    else if (mode === 'smoke-matrix') await smokeMatrix(client);
     else await cleanup(client);
   } finally {
     await client.destroy();

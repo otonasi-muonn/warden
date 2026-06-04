@@ -8,6 +8,8 @@ export default defineConfig({
       provider: 'v8',
       reporter: ['text', 'html', 'lcov'],
       include: ['src/**/*.ts'],
+      // The CLI binary is the app entry point — verified by live smoke, not unit tests.
+      exclude: ['src/cli/**'],
       // Global floor; the error-prone core engine is held to 100%.
       thresholds: {
         lines: 80,
