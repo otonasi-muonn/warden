@@ -171,6 +171,17 @@ async function setupMode(client, caseId) {
   console.log(`\n確認できたら: npm run setup-goldens -- cleanup\n`);
 }
 
+async function keepEffective(client) {
+  // These 4 coexist: the test member ends holding {r1,r2} (no base perms), which
+  // does not affect the no-role scenarios. ADMIN/OWNER are obvious and tested apart.
+  const order = ['OBS-VIEW-DENY', 'OBS-THREAD-SEND', 'OBS-VOICE-CONNECT', 'OBS-LAYERED'];
+  for (const id of order) {
+    const { evalChannel } = await setupOne(client, id);
+    console.log(`${id}: #${evalChannel.name} (${evalChannel.id})`);
+  }
+  console.log('\nサブ垢で各チャンネルを実際に試してください。終わったら cleanup。');
+}
+
 async function captureAll(client) {
   const out = {};
   for (const caseId of Object.keys(RECIPES)) {
@@ -216,8 +227,15 @@ async function main() {
     console.log('caseIds:', Object.keys(RECIPES).join(', '));
     return;
   }
-  if (mode !== 'setup' && mode !== 'cleanup' && mode !== 'capture-all') {
-    console.log('usage: npm run setup-goldens -- <setup <caseId> | capture-all | cleanup | list>');
+  if (
+    mode !== 'setup' &&
+    mode !== 'cleanup' &&
+    mode !== 'capture-all' &&
+    mode !== 'keep-effective'
+  ) {
+    console.log(
+      'usage: npm run setup-goldens -- <setup <caseId> | capture-all | keep-effective | cleanup | list>',
+    );
     return;
   }
 
@@ -231,6 +249,7 @@ async function main() {
   try {
     if (mode === 'setup') await setupMode(client, caseId);
     else if (mode === 'capture-all') await captureAll(client);
+    else if (mode === 'keep-effective') await keepEffective(client);
     else await cleanup(client);
   } finally {
     await client.destroy();
