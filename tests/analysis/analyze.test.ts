@@ -165,6 +165,41 @@ describe('AN-ESCALATION (member-aware)', () => {
     });
     expect(ruled(analyzeGuild(g, { complete: true }), 'AN-ESCALATION')).toHaveLength(0);
   });
+
+  it('Administrator reachability is MEDIUM/[未接地], never HIGH (admin-role assignment ungrounded)', () => {
+    const g = guild({
+      ownerId: 'nobody',
+      everyone: perms('ViewChannel'),
+      roles: [role('mod', perms('ManageRoles'), 5), role('adminRole', perms('Administrator'), 1)],
+      members: [member('u1', ['mod']), member('u2', ['adminRole'])],
+      channels: [],
+    });
+    const esc = ruled(analyzeGuild(g, { complete: true }), 'AN-ESCALATION');
+    expect(esc).toHaveLength(1);
+    expect(esc[0]?.severity).toBe('medium');
+    expect(esc[0]?.permissions).toEqual(['Administrator']);
+    expect(esc[0]?.message).toContain('未接地');
+    expect(esc.some((f) => f.severity === 'high')).toBe(false);
+  });
+
+  it('a role granting both non-admin danger and Administrator → HIGH (non-admin) + MEDIUM (admin)', () => {
+    const g = guild({
+      ownerId: 'nobody',
+      everyone: perms('ViewChannel'),
+      roles: [
+        role('mod', perms('ManageRoles'), 5),
+        role('both', perms('BanMembers', 'Administrator'), 1),
+      ],
+      members: [member('u1', ['mod']), member('u2', ['both'])],
+      channels: [],
+    });
+    const esc = ruled(analyzeGuild(g, { complete: true }), 'AN-ESCALATION').filter(
+      (f) => f.targetIds[1] === 'both',
+    );
+    expect(esc.map((f) => f.severity).sort()).toEqual(['high', 'medium']);
+    expect(esc.find((f) => f.severity === 'high')?.permissions).toEqual(['BanMembers']);
+    expect(esc.find((f) => f.severity === 'medium')?.permissions).toEqual(['Administrator']);
+  });
 });
 
 describe('AN-ORPHAN-OVERWRITE', () => {
