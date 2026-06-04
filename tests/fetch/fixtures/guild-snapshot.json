@@ -1,0 +1,39 @@
+{
+  "id": "1512029274650050680",
+  "ownerId": "Owner",
+  "roles": [
+    {
+      "id": "1512029274650050680",
+      "permissions": "2248473465835073",
+      "position": 0
+    },
+    {
+      "id": "1512030157420892193",
+      "permissions": "8",
+      "position": 1
+    }
+  ],
+  "members": [
+    {
+      "userId": "Owner",
+      "roleIds": []
+    },
+    {
+      "userId": "Member_A",
+      "roleIds": []
+    }
+  ],
+  "channels": [
+    {
+      "id": "1512029276176912449",
+      "type": "text",
+      "overwrites": []
+    },
+    {
+      "id": "1512029276176912450",
+      "type": "voice",
+      "overwrites": []
+    }
+  ],
+  "fetchedAt": "2026-06-04T00:00:00.000Z"
+}
