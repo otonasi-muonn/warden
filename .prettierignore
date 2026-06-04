@@ -1,0 +1,12 @@
+# Build / tooling output
+dist/
+coverage/
+reports/
+.stryker-tmp/
+node_modules/
+
+# Harness-managed
+.claude/
+
+# User-authored design doc — do not reformat
+docs/sekkei.md
