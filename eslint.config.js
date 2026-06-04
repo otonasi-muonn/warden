@@ -4,7 +4,8 @@ import eslintConfigPrettier from 'eslint-config-prettier';
 
 export default tseslint.config(
   {
-    ignores: ['dist/**', 'coverage/**', 'reports/**', '.stryker-tmp/**', 'node_modules/**'],
+    // `scripts/**` are token-using ops helpers run via tsx — outside the strict pipeline.
+    ignores: ['dist/**', 'coverage/**', 'reports/**', '.stryker-tmp/**', 'node_modules/**', 'scripts/**'],
   },
   eslint.configs.recommended,
   ...tseslint.configs.strictTypeChecked,
@@ -31,6 +32,23 @@ export default tseslint.config(
     files: ['tests/**/*.ts'],
     rules: {
       '@typescript-eslint/no-non-null-assertion': 'off',
+    },
+  },
+  {
+    // Architectural guardrail: the engine/domain stay pure — no discord.js runtime.
+    files: ['src/engine/**/*.ts', 'src/domain/**/*.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: 'discord.js',
+              message: 'engine/domain must stay pure — use discord-api-types for constants, keep discord.js in adapters/scripts.',
+            },
+          ],
+        },
+      ],
     },
   },
   {
