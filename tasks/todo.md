@@ -63,3 +63,28 @@
   M-cmd コマンド権限 / M4 異常解析。
 - **CI 未検証点**: GitHub Actions はローカルから実行不可。ジョブが回す全コマンド
   （lint/typecheck/test:cov/build/mutation）はローカルで緑であることを確認済み。
+
+---
+
+# M2 — 状態取得層（§5.1）+ 実サーバー CLI
+
+- [x] Gate A: `src/fetch/snapshot.ts`（snapshot→domain 純粋写像）+ 契約テスト
+- [x] Gate B: `src/fetch/map.ts`（discord.js→snapshot 写像、CI 抽出契約で全 ChannelType 網羅）/
+      `src/fetch/discord-source.ts`（fetchActiveThreads マージ・fail-safe throw）/ ラウンドトリップ(仮名化 fixture)
+- [x] Gate C: `src/cli/report.ts` + live smoke（text/voice/forum/thread + timeout）
+- [x] Gate D: ドキュメント整合 + 最終チェック
+
+## レビュー (M2)
+
+- **成果**: discord.js → ドメイン Guild の状態取得層 + 読み取り CLI。`npm run report` で実サーバーの
+  実効権限が出る。80 passed、engine カバレッジ 100% 維持、I/O は契約テスト＋smoke（較正通り）。
+- **較正を守った**: 重装ゲート（mutation/100%-cov/差分）はエンジン限定のまま。fetch は契約テスト、
+  CLI はカバレッジ対象外＋live smoke。`no-restricted-imports` で engine/domain の純粋性を維持。
+- **レビューが 3 巡で穴を是正**（粗探しの価値）:
+  - 抽出写像（最も誤りやすい層）を smoke 任せ → **スタブで CI 契約テスト**化（全 ChannelType）。
+  - **事実誤り**: `channels.fetch()` は thread を除外 → `fetchActiveThreads()` を明示マージ（live smoke で
+    スレッドが出ることを実地確認）。
+  - インテント欠如は空返しでなく **fail-safe throw**。fixture は **roster 仮名化**。
+- **live smoke 実証**: thread が snapshot に出現（マージ成功）、timeout が fetch→engine で効く、退出メンバーは
+  404 整形。stage は Community 限定でスキップ（CI 契約テストで網羅）。
+- **次**: M3 可視化（+ Playwright E2E）/ M4 異常解析 / M-cmd コマンド権限 / M5 操作層。

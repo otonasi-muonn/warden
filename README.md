@@ -22,4 +22,13 @@ npm run check   # lint + typecheck + test
 
 ## 状態
 
-第1段階（中核・閲覧）を構築中。現増分は開発基盤 + 実効権限計算エンジン（チャンネル/ギルド権限ビット）。
+第1段階（中核・閲覧）を構築中。
+
+- ✅ 開発基盤 + 実効権限計算エンジン（チャンネル/ギルド権限ビット。一次情報＋実サーバーで接地）
+- ✅ 状態取得層（discord.js → ドメイン Guild）+ 読み取り CLI
+
+  ```bash
+  npm run report -- <guildId> <memberId> [channelId]   # 要 .env (DISCORD_TOKEN)
+  ```
+
+- ⬜ 可視化ダッシュボード（M3）/ 異常解析（M4）/ アプリコマンド権限（M-cmd）/ 操作層（M5）
