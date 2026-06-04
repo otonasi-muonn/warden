@@ -5,41 +5,58 @@
 
 ## Gate 0 — 開発基盤
 
-- [ ] git init / .gitignore
-- [ ] package.json（scripts）
-- [ ] tsconfig 最大 strict
-- [ ] ESLint flat（strictTypeChecked）+ Prettier + eslint-config-prettier
-- [ ] Vitest（coverage 閾値: engine 100%）
-- [ ] Stryker（src/engine 限定）
-- [ ] Husky + lint-staged / CI
-- [ ] `npm run check` がサンプルテストで緑
+- [x] git init / .gitignore / .gitattributes(LF)
+- [x] package.json（scripts）
+- [x] tsconfig 最大 strict
+- [x] ESLint flat（strictTypeChecked）+ Prettier + eslint-config-prettier
+- [x] Vitest（coverage 閾値: engine 100%）
+- [x] Stryker（src/engine 限定）
+- [x] Husky + lint-staged / CI
+- [x] `npm run check` がサンプルテストで緑
 
 ## Gate 1 — 仕様凍結（一次情報接地・二出力）
 
-- [ ] `docs/spec/effective-permissions.md`（規則ID + 出典、raw/effective 境界）
-- [ ] スレッド `SEND_MESSAGES_IN_THREADS` の層割り当てを慎重確定
-- [ ] コマンド権限 v2 を M-cmd へ明示延期と宣言
+- [x] `docs/spec/effective-permissions.md`（規則ID + 出典、raw/effective 境界）
+- [x] スレッド `SEND_MESSAGES_IN_THREADS` の層割り当てを慎重確定（継承=raw / 送信ゲート=effective）
+- [x] コマンド権限 v2 を M-cmd へ明示延期と宣言
 
 ## Gate 2 — ドメインモデル
 
-- [ ] `domain/permissions.ts`（discord-api-types + PermissionSet bigint ヘルパ）
-- [ ] `domain/types.ts`（Role[position] / Channel / Overwrite / Member[timeout] / Guild）
+- [x] `domain/permissions.ts`（discord-api-types + PermissionSet bigint ヘルパ）
+- [x] `domain/types.ts`（Role[position] / Channel[thread] / Overwrite / Member[timeout] / Guild）
 
 ## Gate 3 — テスト先行（RED）
 
-- [ ] raw/effective 別ゴールデン
-- [ ] 実挙動ゴールデン（**期待値はユーザー観測供給、未供給は pending/skip**）
-- [ ] 独立参照実装 + 差分テスト（fast-check）
-- [ ] 性質テスト（単調性 / effective ⊆ raw）
-- [ ] 全テスト RED を確認
+- [x] raw/effective 別ゴールデン（規則IDごと）
+- [x] 実挙動ゴールデン（**期待値はユーザー観測供給、未供給は it.todo で pending**）
+- [x] 独立参照実装 + 差分テスト（fast-check 2000 runs）
+- [x] 性質テスト（単調性 / effective ⊆ raw / EP-BASE）
+- [x] 全テスト RED を確認（16 fail = stub throw、6 todo）
 
 ## Gate 4 — エンジン実装（GREEN）+ リファクタ
 
-- [ ] `computeChannelPermissions` 実装
-- [ ] 緑維持でエレガンスを問い直す
+- [x] `computeChannelPermissions` 実装（RED→GREEN）
+- [x] エレガンス見直し（base 二重計算を解消）
 
 ## Gate 5 — 結合 + ミューテーション + CI
 
-- [ ] fixtures/guild-sample.json + integration/scenario.test.ts
-- [ ] Stryker score ≥ 90%
-- [ ] `npm run check` + CI 全緑、engine 100%
+- [x] fixtures/guild-sample.json + integration/scenario.test.ts
+- [x] engine カバレッジ 100%（stmts/branch/func/line）
+- [x] Stryker score 98.80%（≥ 90%。生存1=等価変異、要因明記）
+- [x] `npm run check` 緑 / build 成功
+
+## レビュー
+
+- **成果**: 開発基盤 + 実効権限計算エンジン（チャンネル/ギルド権限）を、一次情報接地・
+  二出力・TDD・差分テスト・ミューテーションで構築。35 passed / 6 todo（観測待ち）。
+- **RED→GREEN を実証**: Gate 3 で stub throw により 16 fail を確認 → Gate 4 実装で全緑。
+- **ミューテーション 98.80%**（81 killed + 1 timeout, 1 survived）。差分テスト単独で 40 変異を撃墜。
+  唯一の生存は `isTimedOut` の `=== undefined` ガード（型ナローイングに必須・Date.parse(undefined)=NaN
+  により挙動同一＝**等価変異**で撃墜不能）。コードにコメントで明記済み。
+- **ユーザー依存の残タスク**: `tests/golden/observed-discord-behavior.json` の 6 ケースの
+  `expected` を**実 Discord クライアント観測**で充足する（特に `OBS-VOICE-CONNECT` は
+  `EP-DENY-CONNECT` [SEKKEI] の真偽を確定するために必要）。充足までは pending。
+- **次マイルストーン**: M2 状態取得層（discord.js アダプタ）/ M3 可視化（+ Playwright E2E）/
+  M-cmd コマンド権限 / M4 異常解析。
+- **CI 未検証点**: GitHub Actions はローカルから実行不可。ジョブが回す全コマンド
+  （lint/typecheck/test:cov/build/mutation）はローカルで緑であることを確認済み。

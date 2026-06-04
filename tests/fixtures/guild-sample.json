@@ -1,0 +1,71 @@
+{
+  "_note": "結合テスト用の現実的スナップショット。オーナー/Admin/モデレーター/ミュート役、読み取り専用チャンネル、非公開(staff)チャンネル、スレッド、タイムアウト中メンバー、孤児上書き(ghost-role/leaver)を含む。permissions はフラグ名配列。",
+  "id": "g",
+  "ownerId": "owner",
+  "roles": [
+    {
+      "id": "g",
+      "position": 0,
+      "permissions": [
+        "ViewChannel",
+        "SendMessages",
+        "ReadMessageHistory",
+        "EmbedLinks",
+        "Connect",
+        "Speak"
+      ]
+    },
+    { "id": "admin", "position": 10, "permissions": ["Administrator"] },
+    {
+      "id": "mod",
+      "position": 5,
+      "permissions": ["ManageMessages", "KickMembers", "ManageChannels"]
+    },
+    { "id": "muted", "position": 1, "permissions": [] }
+  ],
+  "members": [
+    { "userId": "owner", "roleIds": [] },
+    { "userId": "adminUser", "roleIds": ["admin"] },
+    { "userId": "modUser", "roleIds": ["mod"] },
+    { "userId": "mutedUser", "roleIds": ["muted"] },
+    {
+      "userId": "timedUser",
+      "roleIds": [],
+      "communicationDisabledUntil": "2999-01-01T00:00:00.000Z"
+    },
+    { "userId": "plain", "roleIds": [] }
+  ],
+  "channels": [
+    {
+      "id": "general",
+      "type": "text",
+      "overwrites": [
+        {
+          "id": "muted",
+          "type": "role",
+          "allow": [],
+          "deny": ["SendMessages", "SendMessagesInThreads"]
+        },
+        { "id": "ghost-role", "type": "role", "allow": [], "deny": ["ManageChannels"] },
+        { "id": "leaver", "type": "member", "allow": ["ManageMessages"], "deny": [] }
+      ]
+    },
+    {
+      "id": "announcements",
+      "type": "text",
+      "overwrites": [
+        { "id": "g", "type": "role", "allow": [], "deny": ["SendMessages"] },
+        { "id": "mod", "type": "role", "allow": ["SendMessages"], "deny": [] }
+      ]
+    },
+    {
+      "id": "staff",
+      "type": "text",
+      "overwrites": [
+        { "id": "g", "type": "role", "allow": [], "deny": ["ViewChannel"] },
+        { "id": "mod", "type": "role", "allow": ["ViewChannel", "SendMessages"], "deny": [] }
+      ]
+    },
+    { "id": "thread-1", "type": "thread", "parentId": "general", "overwrites": [] }
+  ]
+}
