@@ -4,7 +4,7 @@
   "testRunner": "vitest",
   "reporters": ["html", "clear-text", "progress"],
   "coverageAnalysis": "perTest",
-  "mutate": ["src/engine/**/*.ts"],
+  "mutate": ["src/engine/**/*.ts", "src/analysis/**/*.ts", "!src/analysis/findings.ts"],
   "thresholds": {
     "high": 95,
     "low": 90,

@@ -22,6 +22,13 @@ export default defineConfig({
           branches: 100,
           statements: 100,
         },
+        // Anomaly analysis is pure, error-prone logic — held to the same bar as the engine.
+        'src/analysis/**/*.ts': {
+          lines: 100,
+          functions: 100,
+          branches: 100,
+          statements: 100,
+        },
       },
     },
   },

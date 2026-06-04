@@ -182,3 +182,15 @@ export function computeChannelPermissions(
   const effective = deriveEffective(raw, channel.type, exempt, isTimedOut(member, now));
   return { raw, effective };
 }
+
+/**
+ * Guild-level permissions (NO channel overwrites applied): `@everyone` base OR every held
+ * role, with owner/Administrator short-circuiting to ALL. Use this for guild-scoped
+ * capabilities a channel overwrite cannot revoke — e.g. role assignment (`ManageRoles`).
+ * A per-channel deny of "Manage Permissions" does NOT remove the guild assign ability.
+ */
+export function computeGuildPermissions(guild: Guild, memberId: Snowflake): PermissionSet {
+  const member = requireMember(guild, memberId);
+  const base = basePermissions(guild, member);
+  return member.userId === guild.ownerId || has(base, Administrator) ? ALL : base;
+}
