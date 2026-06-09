@@ -75,4 +75,21 @@ describe('snapshotToGuild — decimal-string snapshot → domain Guild', () => {
     // Timed out (until 2999 > now 2026) → only ViewChannel + ReadMessageHistory remain.
     expect(toFlagNames(effective).sort()).toEqual(['ReadMessageHistory', 'ViewChannel']);
   });
+
+  it('carries display names (role/member/channel) through; absent ⇒ key omitted', () => {
+    const named = snapshotToGuild({
+      id: 'g',
+      ownerId: 'owner',
+      fetchedAt: '2026-06-04T00:00:00.000Z',
+      roles: [{ id: 'g', position: 0, permissions: '0', name: '@everyone' }],
+      members: [{ userId: 'u1', roleIds: [], displayName: 'Alice' }],
+      channels: [{ id: 'c1', type: 'text', overwrites: [], name: 'general' }],
+    });
+    expect(named.roles[0]?.name).toBe('@everyone');
+    expect(named.members[0]?.displayName).toBe('Alice');
+    expect(named.channels[0]?.name).toBe('general');
+    // Absent names ⇒ key omitted (display-only; the engine never reads it).
+    expect(guild.roles.find((r) => r.id === 'r1')).not.toHaveProperty('name');
+    expect(guild.members.find((m) => m.userId === 'u1')).not.toHaveProperty('displayName');
+  });
 });

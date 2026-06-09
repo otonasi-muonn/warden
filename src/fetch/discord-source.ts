@@ -13,6 +13,19 @@ export interface FetchOptions {
   readonly memberIds?: readonly string[];
 }
 
+/**
+ * Thrown when the full member list cannot be enumerated (GUILD_MEMBERS intent off,
+ * or an empty result). A distinct class lets callers that CAN degrade — the web
+ * dashboard's overview — catch precisely this case without string-matching messages,
+ * while the CLI still fails loud. (Subclasses Error → existing `.toThrow(/.../)` holds.)
+ */
+export class MemberEnumerationError extends Error {
+  constructor(message: string, options?: { readonly cause: unknown }) {
+    super(message, options);
+    this.name = 'MemberEnumerationError';
+  }
+}
+
 async function fetchMembers(
   guild: Guild,
   everyoneId: string,
@@ -28,12 +41,13 @@ async function fetchMembers(
   // Full enumeration needs the GUILD_MEMBERS intent. Fail loud — never emit an
   // incomplete snapshot that downstream would read as "0 members".
   const all = await guild.members.fetch().catch((cause: unknown) => {
-    throw new Error('warden: member enumeration failed — enable the GUILD_MEMBERS intent', {
-      cause,
-    });
+    throw new MemberEnumerationError(
+      'warden: member enumeration failed — enable the GUILD_MEMBERS intent',
+      { cause },
+    );
   });
   if (all.size === 0) {
-    throw new Error(
+    throw new MemberEnumerationError(
       'warden: member enumeration returned 0 — refusing to emit an incomplete snapshot',
     );
   }

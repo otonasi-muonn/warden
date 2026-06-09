@@ -51,6 +51,13 @@ describe('mapRole / mapOverwrite — bitfield → decimal string', () => {
     expect(mapRole({ id: 'r', permissions: bf(0n), position: 0 }).permissions).toBe('0');
   });
 
+  it('carries the display name through when present, omits it when absent', () => {
+    expect(mapRole({ id: 'r', name: 'Moderator', permissions: bf(0n), position: 1 }).name).toBe(
+      'Moderator',
+    );
+    expect('name' in mapRole({ id: 'r', permissions: bf(0n), position: 1 })).toBe(false);
+  });
+
   it('maps overwrite type and allow/deny', () => {
     expect(
       mapOverwrite({ id: 'x', type: OverwriteType.Role, allow: bf(1n), deny: bf(2n) }),
@@ -96,6 +103,11 @@ describe('mapChannel', () => {
   it('excludes categories (returns null)', () => {
     expect(mapChannel({ id: 'cat', type: DT.GuildCategory, parentId: null })).toBeNull();
   });
+
+  it('carries the channel name through when present', () => {
+    const c: DjsChannel = { id: 'c1', type: DT.GuildText, parentId: null, name: 'general' };
+    expect(mapChannel(c)).toEqual({ id: 'c1', type: 'text', overwrites: [], name: 'general' });
+  });
 });
 
 describe('mapMember', () => {
@@ -116,5 +128,15 @@ describe('mapMember', () => {
       roleIds: [],
       communicationDisabledUntil: '2999-01-01T00:00:00.000Z',
     });
+  });
+
+  it('carries the display name through when present', () => {
+    const m: DjsMember = {
+      id: 'u1',
+      roles: { cache: new Map([['r1', {}]]) },
+      communicationDisabledUntilTimestamp: null,
+      displayName: 'Alice',
+    };
+    expect(mapMember(m, 'g')).toEqual({ userId: 'u1', roleIds: ['r1'], displayName: 'Alice' });
   });
 });

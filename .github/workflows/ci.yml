@@ -36,3 +36,24 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run mutation
+
+  e2e:
+    name: Dashboard E2E (Playwright, fixture mode)
+    runs-on: ubuntu-latest
+    needs: quality
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      # No DISCORD_TOKEN/.env: the E2E runs the dashboard in WEB_FIXTURE mode (deterministic).
+      - run: npm run e2e
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7

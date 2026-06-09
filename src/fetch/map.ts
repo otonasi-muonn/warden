@@ -22,6 +22,8 @@ export interface DjsRole {
   readonly id: Snowflake;
   readonly permissions: DjsBitField;
   readonly position: number;
+  /** discord.js `Role.name` — display-only; optional so test stubs need not supply it. */
+  readonly name?: string;
 }
 export interface DjsOverwrite {
   readonly id: Snowflake;
@@ -35,11 +37,15 @@ export interface DjsChannel {
   readonly parentId: Snowflake | null;
   /** Absent on threads (they inherit the parent's overwrites). */
   readonly permissionOverwrites?: { readonly cache: ReadonlyMap<Snowflake, DjsOverwrite> };
+  /** discord.js channel `name` — display-only. */
+  readonly name?: string;
 }
 export interface DjsMember {
   readonly id: Snowflake;
   readonly roles: { readonly cache: ReadonlyMap<Snowflake, unknown> };
   readonly communicationDisabledUntilTimestamp: number | null;
+  /** discord.js `GuildMember.displayName` (nickname ?? global ?? username) — display-only. */
+  readonly displayName?: string;
 }
 
 /** Map a discord.js channel type to a domain bucket, or `null` for kinds we exclude (categories). */
@@ -70,6 +76,7 @@ export const mapRole = (r: DjsRole): RoleSnapshot => ({
   id: r.id,
   permissions: String(r.permissions.bitfield),
   position: r.position,
+  ...(r.name !== undefined ? { name: r.name } : {}),
 });
 
 export const mapOverwrite = (o: DjsOverwrite): OverwriteSnapshot => ({
@@ -86,17 +93,24 @@ export const mapChannel = (c: DjsChannel): ChannelSnapshot | null => {
   const overwrites = c.permissionOverwrites
     ? [...c.permissionOverwrites.cache.values()].map(mapOverwrite)
     : [];
-  // A thread inherits its parent's overwrites; only then is parentId meaningful to the engine.
-  return type === 'thread' && c.parentId !== null
-    ? { id: c.id, type, overwrites, parentId: c.parentId }
-    : { id: c.id, type, overwrites };
+  return {
+    id: c.id,
+    type,
+    overwrites,
+    // A thread inherits its parent's overwrites; only then is parentId meaningful to the engine.
+    ...(type === 'thread' && c.parentId !== null ? { parentId: c.parentId } : {}),
+    ...(c.name !== undefined ? { name: c.name } : {}),
+  };
 };
 
 /** Map a member; drops the implicit `@everyone` role and converts timeout to ISO. */
 export const mapMember = (m: DjsMember, everyoneId: Snowflake): MemberSnapshot => {
   const roleIds = [...m.roles.cache.keys()].filter((id) => id !== everyoneId);
   const ts = m.communicationDisabledUntilTimestamp;
-  return ts === null
-    ? { userId: m.id, roleIds }
-    : { userId: m.id, roleIds, communicationDisabledUntil: new Date(ts).toISOString() };
+  return {
+    userId: m.id,
+    roleIds,
+    ...(ts !== null ? { communicationDisabledUntil: new Date(ts).toISOString() } : {}),
+    ...(m.displayName !== undefined ? { displayName: m.displayName } : {}),
+  };
 };

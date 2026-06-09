@@ -20,6 +20,8 @@ export interface RoleSnapshot {
   readonly id: Snowflake;
   readonly permissions: string;
   readonly position: number;
+  /** Display name — carried for the UI; ignored by the engine. */
+  readonly name?: string;
 }
 
 export interface OverwriteSnapshot {
@@ -34,12 +36,16 @@ export interface ChannelSnapshot {
   readonly type: ChannelType;
   readonly overwrites: readonly OverwriteSnapshot[];
   readonly parentId?: Snowflake;
+  /** Display name — carried for the UI; ignored by the engine. */
+  readonly name?: string;
 }
 
 export interface MemberSnapshot {
   readonly userId: Snowflake;
   readonly roleIds: readonly Snowflake[];
   readonly communicationDisabledUntil?: string;
+  /** Display name — carried for the UI; ignored by the engine. */
+  readonly displayName?: string;
 }
 
 export interface GuildSnapshot {
@@ -58,6 +64,7 @@ const parseRole = (r: RoleSnapshot): Role => ({
   id: r.id,
   permissions: toPermissionSet(r.permissions),
   position: r.position,
+  ...(r.name !== undefined ? { name: r.name } : {}),
 });
 
 const parseOverwrite = (o: OverwriteSnapshot): ChannelOverwrite => ({
@@ -67,24 +74,22 @@ const parseOverwrite = (o: OverwriteSnapshot): ChannelOverwrite => ({
   deny: toPermissionSet(o.deny),
 });
 
-const parseChannel = (c: ChannelSnapshot): Channel =>
-  c.parentId === undefined
-    ? { id: c.id, type: c.type, overwrites: c.overwrites.map(parseOverwrite) }
-    : {
-        id: c.id,
-        type: c.type,
-        overwrites: c.overwrites.map(parseOverwrite),
-        parentId: c.parentId,
-      };
+const parseChannel = (c: ChannelSnapshot): Channel => ({
+  id: c.id,
+  type: c.type,
+  overwrites: c.overwrites.map(parseOverwrite),
+  ...(c.parentId !== undefined ? { parentId: c.parentId } : {}),
+  ...(c.name !== undefined ? { name: c.name } : {}),
+});
 
-const parseMember = (m: MemberSnapshot): Member =>
-  m.communicationDisabledUntil === undefined
-    ? { userId: m.userId, roleIds: m.roleIds }
-    : {
-        userId: m.userId,
-        roleIds: m.roleIds,
-        communicationDisabledUntil: m.communicationDisabledUntil,
-      };
+const parseMember = (m: MemberSnapshot): Member => ({
+  userId: m.userId,
+  roleIds: m.roleIds,
+  ...(m.communicationDisabledUntil !== undefined
+    ? { communicationDisabledUntil: m.communicationDisabledUntil }
+    : {}),
+  ...(m.displayName !== undefined ? { displayName: m.displayName } : {}),
+});
 
 /** Parse a {@link GuildSnapshot} (decimal-string permissions) into a domain {@link Guild}. */
 export const snapshotToGuild = (snapshot: GuildSnapshot): Guild => ({

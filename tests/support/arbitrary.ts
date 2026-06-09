@@ -74,18 +74,16 @@ export const arbScenario: fc.Arbitrary<Scenario> = fc
 
     const arbMembers = fc.tuple(
       ...memberIds.map((uid) =>
-        fc
-          .record({ roleSubset: fc.subarray(roleIds), timedOut: fc.boolean() })
-          .map(
-            ({ roleSubset, timedOut }): Member =>
-              timedOut
-                ? {
-                    userId: uid,
-                    roleIds: roleSubset,
-                    communicationDisabledUntil: '2999-01-01T00:00:00.000Z',
-                  }
-                : { userId: uid, roleIds: roleSubset },
-          ),
+        fc.record({ roleSubset: fc.subarray(roleIds), timedOut: fc.boolean() }).map(
+          ({ roleSubset, timedOut }): Member =>
+            timedOut
+              ? {
+                  userId: uid,
+                  roleIds: roleSubset,
+                  communicationDisabledUntil: '2999-01-01T00:00:00.000Z',
+                }
+              : { userId: uid, roleIds: roleSubset },
+        ),
       ),
     );
 

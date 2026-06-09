@@ -1,0 +1,86 @@
+{
+  "id": "demo-guild",
+  "ownerId": "user-root",
+  "roles": [
+    {
+      "id": "demo-guild",
+      "name": "@everyone",
+      "permissions": ["ViewChannel", "SendMessages", "ReadMessageHistory", "MentionEveryone"],
+      "position": 0
+    },
+    {
+      "id": "role-mod",
+      "name": "Moderator",
+      "permissions": ["ViewChannel", "SendMessages", "ManageRoles", "KickMembers"],
+      "position": 5
+    },
+    {
+      "id": "role-danger",
+      "name": "Danger Squad",
+      "permissions": ["ViewChannel", "BanMembers", "Administrator"],
+      "position": 3
+    },
+    { "id": "role-dead", "name": "Old Admins", "permissions": ["ManageGuild"], "position": 2 },
+    { "id": "role-decor", "name": "Member", "permissions": ["ViewChannel"], "position": 1 }
+  ],
+  "members": [
+    { "userId": "user-alice", "displayName": "Alice", "roleIds": ["role-mod"] },
+    { "userId": "user-bob", "displayName": "Bob", "roleIds": ["role-danger"] },
+    { "userId": "user-carol", "displayName": "Carol", "roleIds": ["role-decor"] }
+  ],
+  "channels": [
+    {
+      "id": "chan-general",
+      "name": "general",
+      "type": "text",
+      "overwrites": [
+        { "id": "user-ghost", "type": "member", "allow": [], "deny": ["SendMessages"] },
+        { "id": "role-decor", "type": "role", "allow": ["SendMessages"], "deny": [] }
+      ]
+    },
+    {
+      "id": "chan-staff",
+      "name": "staff-only",
+      "type": "text",
+      "overwrites": [
+        { "id": "demo-guild", "type": "role", "allow": [], "deny": ["ViewChannel"] },
+        { "id": "role-mod", "type": "role", "allow": ["ViewChannel"], "deny": [] }
+      ]
+    },
+    {
+      "id": "chan-voice",
+      "name": "Voice Lounge",
+      "type": "voice",
+      "overwrites": [{ "id": "demo-guild", "type": "role", "allow": [], "deny": ["Connect"] }]
+    },
+    {
+      "id": "thread-1",
+      "name": "release-thread",
+      "type": "thread",
+      "overwrites": [],
+      "parentId": "chan-general"
+    }
+  ],
+  "commands": {
+    "applicationId": "demo-app",
+    "commands": [
+      { "id": "cmd-everyone", "name": "everyone", "defaultMemberPermissions": null },
+      { "id": "cmd-admin", "name": "admin-only", "defaultMemberPermissions": [] },
+      { "id": "cmd-mod", "name": "mod-tools", "defaultMemberPermissions": null },
+      { "id": "cmd-vote", "name": "vote", "defaultMemberPermissions": null }
+    ],
+    "permissions": [
+      {
+        "commandId": "cmd-mod",
+        "overwrites": [
+          { "id": "demo-guild", "type": "role", "allow": false },
+          { "id": "role-mod", "type": "role", "allow": true }
+        ]
+      },
+      {
+        "commandId": "cmd-vote",
+        "overwrites": [{ "id": "chan-general", "type": "channel", "allow": false }]
+      }
+    ]
+  }
+}

@@ -8,8 +8,15 @@ export default defineConfig({
       provider: 'v8',
       reporter: ['text', 'html', 'lcov'],
       include: ['src/**/*.ts'],
-      // The CLI binary is the app entry point — verified by live smoke, not unit tests.
-      exclude: ['src/cli/**'],
+      // The CLI binary and the web server/data-source IO are app entry points —
+      // verified by live smoke + Playwright E2E, not unit tests.
+      exclude: [
+        'src/cli/**',
+        'src/web/main.ts',
+        'src/web/server.ts',
+        'src/web/discord-source.ts',
+        'src/web/fixture-source.ts',
+      ],
       // Global floor; the error-prone core engine is held to 100%.
       thresholds: {
         lines: 80,
@@ -24,6 +31,15 @@ export default defineConfig({
         },
         // Anomaly analysis is pure, error-prone logic — held to the same bar as the engine.
         'src/analysis/**/*.ts': {
+          lines: 100,
+          functions: 100,
+          branches: 100,
+          statements: 100,
+        },
+        // Calibration by PROPERTY, not directory: `escapeHtml` is pure + security-critical
+        // (the web layer's XSS defense) → engine-grade. The rest of src/web is decoration/IO
+        // (contract-tested render/routes, smoke/E2E server) and rides the 80% global floor.
+        'src/web/escape.ts': {
           lines: 100,
           functions: 100,
           branches: 100,

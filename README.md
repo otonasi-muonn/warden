@@ -22,15 +22,24 @@ npm run check   # lint + typecheck + test
 
 ## 状態
 
-第1段階（中核・閲覧）を構築中。
+第1段階（中核・**閲覧**）が一通り完成。書き込み・認証は次段階。
 
 - ✅ 開発基盤 + 実効権限計算エンジン（チャンネル/ギルド権限ビット。一次情報＋実サーバーで接地）
 - ✅ 状態取得層（discord.js → ドメイン Guild）+ 読み取り CLI
 - ✅ 異常解析層（決定論的検出: 広すぎる権限 / 権限昇格経路 / 孤児上書き / 死んだ危険ロール）
+- ✅ 可視化ダッシュボード（M3・**ロール中心・閲覧専用・ローカル限定**。仕様 [`docs/spec/dashboard.md`](docs/spec/dashboard.md)）
+
+- ✅ アプリコマンド権限 v2（M-cmd・**閲覧**。誰がどのコマンドをどこで実行できるか。仕様 [`docs/spec/command-permissions.md`](docs/spec/command-permissions.md)）
 
   ```bash
-  npm run report -- <guildId> <memberId> [channelId]   # 実効権限を表示
-  npm run audit  -- <guildId>                           # 権限異常を検出（要 GUILD_MEMBERS インテント）
+  npm run report -- <guildId> <memberId> [channelId]              # 実効権限を表示
+  npm run report-commands -- <guildId> <memberId> <channelId>     # コマンド実行可否を表示
+  npm run audit  -- <guildId>                                     # 権限異常を検出（要 GUILD_MEMBERS インテント）
+  npm run web                                                     # ダッシュボード → http://127.0.0.1:8787
   ```
 
-- ⬜ 可視化ダッシュボード（M3）/ アプリコマンド権限（M-cmd）/ 操作層（M5）/ AI 監査（M6）
+  ダッシュボードは **127.0.0.1 バインド固定 + Host allowlist + CSP** の 2 重防御でローカルに閉じる
+  （認証は M3.5 へ延期）。`GUILD_MEMBERS` インテントが無い場合も 500 にせず degrade 表示する。
+  コマンド権限は**公式に解決順位の規定が無い**ため、実サーバー観測（O1–O8）で順位を確定して実装した。
+
+- ⬜ 認証ゲート（M3.5）/ 操作層（M5・書き込み）/ AI 監査（M6）

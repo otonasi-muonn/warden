@@ -1,0 +1,21 @@
+{
+  "id": "demo-degraded",
+  "ownerId": "user-root",
+  "degraded": "members-unavailable",
+  "roles": [
+    {
+      "id": "demo-degraded",
+      "name": "@everyone",
+      "permissions": ["ViewChannel", "SendMessages", "Administrator"],
+      "position": 0
+    },
+    {
+      "id": "role-mod",
+      "name": "Moderator",
+      "permissions": ["ViewChannel", "ManageRoles"],
+      "position": 5
+    }
+  ],
+  "members": [{ "userId": "user-alice", "displayName": "Alice", "roleIds": ["role-mod"] }],
+  "channels": [{ "id": "chan-general", "name": "general", "type": "text", "overwrites": [] }]
+}

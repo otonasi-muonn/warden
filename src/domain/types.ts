@@ -8,6 +8,8 @@ export interface Role {
   readonly id: Snowflake;
   readonly permissions: PermissionSet;
   readonly position: number;
+  /** Display name (e.g. "Moderator"). DISPLAY-ONLY — the engine never reads it; absent ⇒ UI falls back to id. */
+  readonly name?: string;
 }
 
 /** Whether a channel overwrite targets a role or a specific member. */
@@ -34,6 +36,8 @@ export interface Channel {
   readonly overwrites: readonly ChannelOverwrite[];
   /** Parent channel id. Present (and required) for threads. */
   readonly parentId?: Snowflake;
+  /** Display name (e.g. "general"). DISPLAY-ONLY — the engine never reads it; absent ⇒ UI falls back to id. */
+  readonly name?: string;
 }
 
 export interface Member {
@@ -42,6 +46,8 @@ export interface Member {
   readonly roleIds: readonly Snowflake[];
   /** ISO-8601 timestamp; the member is timed out while this is in the future. */
   readonly communicationDisabledUntil?: string;
+  /** Display name (nickname ?? global ?? username). DISPLAY-ONLY — engine ignores it; absent ⇒ UI falls back to id. */
+  readonly displayName?: string;
 }
 
 /**

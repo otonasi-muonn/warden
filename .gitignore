@@ -4,6 +4,10 @@ coverage/
 reports/
 .stryker-tmp/
 stryker.log
+test-results/
+playwright-report/
+blob-report/
+.playwright/
 *.log
 .DS_Store
 .env
