@@ -34,3 +34,4 @@
 - [2026-06-11] Proposed by Claude（ai-dlc 壁打ち）
 - [2026-06-11] Accepted — ユーザーが 4 決定を選択（plan→apply 2 コマンド / 停止+再 plan / stub+live smoke / メイン統括）
 - [2026-06-11] live smoke (1) — null クリア挙動を test サーバーで実観測し接地（中立化を確認）。HIGH ゲート解消。
+- [2026-06-11] live smoke (2) — `role.setPermissions` の REPLACE（絶対値）を観測接地（setPermissions([ViewChannel])→AddReactions 消失）。@everyone も同機構。apply の 2 write 原始が両方接地。残: 部分失敗の中間状態のみ。

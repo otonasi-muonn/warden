@@ -291,3 +291,6 @@
   ビットを中立化（消す）ことを test サーバーで観測（`scripts/observe-overwrite-clear.ts`・一時チャンネルで検証→削除）。
   → 上表「live smoke: null クリア接地（高）」を**完了**。`apply` 絶対値書き込みの核心ゲートは接地済み。
   残 live smoke（中/低）: `role.setPermissions` 絶対値 / @everyone ギルドロール / 部分失敗の中間状態。
+- [2026-06-11] **role.setPermissions 絶対値接地 [OBSERVED]**: `setPermissions([ViewChannel])` で既存 AddReactions が
+  消えること（REPLACE）を test サーバーで観測（`scripts/observe-role-setperms.ts`・一時ロールで検証→削除）。
+  → apply の 2 write 原始（overwrite null クリア / role 絶対値）が両方接地。@everyone も同機構。残: 部分失敗の中間状態（stub 済・人手保留可）。
