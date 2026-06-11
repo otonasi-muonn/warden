@@ -24,7 +24,7 @@
 
 ## Known limitations — live-smoke ゲート（本番 `--confirm` 前に要接地）
 
-- **(1a) overwrite の `null` クリア挙動 [要観測]**: `permissionOverwrites.edit` に `null` を渡したビットが実 Discord で「中立化（消える）」か「無変更」か未接地（Tier2 discordjs.guide=中立化＝コード意図に一致 / Tier3=無変更の異説）。stub では効果を検証不能。使い捨てギルドで「live で allow されたビットを desired から外す→apply→再読込で消えている」を確認するまで本番書き込み保留。warden 不変条件「真値は実 Discord 観測で接地」該当。
+- **(1a) overwrite の `null` クリア挙動 [OBSERVED 2026-06-11 — 解決]**: `permissionOverwrites.edit(target, { Perm: null })` が実 Discord で**ビットを中立化（消す）**ことを使い捨てチャンネルで観測確認（`scripts/observe-overwrite-clear.ts`: `edit({ViewChannel:true})`→allow=true → `edit({ViewChannel:null})`→allow=**false**）。Tier2 discordjs.guide が正・Tier3 異説は誤り。`apply-source` の絶対値書き込みの前提どおり＝**本番 `--confirm` の核心ゲートは接地済み**。残: `role.setPermissions` 絶対値 / @everyone ギルドロール / 部分失敗の中間状態（下記）。
 - **(1b) @everyone への書き込み**: position 0 で feasibility（role-above-bot）を素通り＝最大 blast。危険ビット追加は dangerWarning（→`--confirm-dangerous`）で gate されるが、@everyone 変更は影響範囲を人手確認。
 - **(2) 部分失敗の中間状態**: stop+再 plan はロールバックしないため、依存する複数変更の途中失敗で危険な中間状態が残りうる。再 plan で残差分は見えるが、中間状態に置かれる時間は救済しない（no-rollback の宣言済みトレードオフの実コスト）。
 - **(TOCTOU)** guard 評価〜実書き込みの間、および applyChanges の再 fetch と古い desired 絶対値の間に競合窓がある（Discord に楽観ロック無し）。同時編集環境では `apply` を単独運用。
@@ -33,3 +33,4 @@
 
 - [2026-06-11] Proposed by Claude（ai-dlc 壁打ち）
 - [2026-06-11] Accepted — ユーザーが 4 決定を選択（plan→apply 2 コマンド / 停止+再 plan / stub+live smoke / メイン統括）
+- [2026-06-11] live smoke (1) — null クリア挙動を test サーバーで実観測し接地（中立化を確認）。HIGH ゲート解消。

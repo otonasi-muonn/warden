@@ -284,3 +284,10 @@
 | live smoke: 部分失敗の中間状態   | 依存 2 変更の途中失敗を再現し、停止+再 plan で安全収束を確認。危険な中間状態の運用ガイド                                                                           | 中     | apply-source |
 | 安全な適用順序                   | 依存変更（grant→revoke 等）の中間状態を最小化する順序、または順序非依存性の保証                                                                                    | 低     | apply-source |
 | 第3段階 / コマンド書き込み       | メンバーのロール付与・剥奪（第3段階）/ コマンド権限書き込み（OAuth2）。本 Slice 範囲外                                                                             | 低     | —            |
+
+### 接地ログ (Slice B)
+
+- [2026-06-11] **null クリア接地 [OBSERVED]**: `permissionOverwrites.edit(target,{Perm:null})` が実 Discord で
+  ビットを中立化（消す）ことを test サーバーで観測（`scripts/observe-overwrite-clear.ts`・一時チャンネルで検証→削除）。
+  → 上表「live smoke: null クリア接地（高）」を**完了**。`apply` 絶対値書き込みの核心ゲートは接地済み。
+  残 live smoke（中/低）: `role.setPermissions` 絶対値 / @everyone ギルドロール / 部分失敗の中間状態。

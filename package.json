@@ -21,6 +21,7 @@
     "build": "tsc -p tsconfig.build.json",
     "observe": "tsx scripts/observe.ts",
     "observe-commands": "tsx scripts/observe-commands.ts",
+    "observe-overwrite-clear": "tsx scripts/observe-overwrite-clear.ts",
     "respond-commands": "tsx scripts/respond-commands.ts",
     "setup-goldens": "tsx scripts/setup-goldens.ts",
     "setup-commands": "tsx scripts/setup-commands.ts",
