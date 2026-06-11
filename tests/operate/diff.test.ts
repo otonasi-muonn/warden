@@ -60,6 +60,7 @@ describe('computeDiff — role permission changes', () => {
     });
     const desired: ParsedDesired = {
       guildId: 'G',
+      members: [],
       roles: [{ id: 'R1', permissions: fromFlagNames(['ViewChannel', 'SendMessages']) }],
       channels: [],
     };
@@ -84,6 +85,7 @@ describe('computeDiff — role permission changes', () => {
     });
     const desired: ParsedDesired = {
       guildId: 'G',
+      members: [],
       roles: [{ id: 'R1', permissions: VC }], // only ViewChannel remains
       channels: [],
     };
@@ -107,6 +109,7 @@ describe('computeDiff — role permission changes', () => {
     });
     const desired: ParsedDesired = {
       guildId: 'G',
+      members: [],
       // Keep ViewChannel, remove SendMessages, add ManageMessages
       roles: [{ id: 'R1', permissions: fromFlagNames(['ViewChannel', 'ManageMessages']) }],
       channels: [],
@@ -131,6 +134,7 @@ describe('computeDiff — role permission changes', () => {
     });
     const desired: ParsedDesired = {
       guildId: 'G',
+      members: [],
       roles: [{ id: 'R1', permissions: fromFlagNames(['ViewChannel', 'SendMessages']) }],
       channels: [],
     };
@@ -154,6 +158,7 @@ describe('computeDiff — channel overwrite changes', () => {
     });
     const desired: ParsedDesired = {
       guildId: 'G',
+      members: [],
       roles: [],
       channels: [
         {
@@ -194,6 +199,7 @@ describe('computeDiff — channel overwrite changes', () => {
     });
     const desired: ParsedDesired = {
       guildId: 'G',
+      members: [],
       roles: [],
       channels: [
         {
@@ -235,6 +241,7 @@ describe('computeDiff — channel overwrite changes', () => {
     });
     const desired: ParsedDesired = {
       guildId: 'G',
+      members: [],
       roles: [],
       channels: [
         {
@@ -263,6 +270,7 @@ describe('computeDiff — channel overwrite changes', () => {
     });
     const desired: ParsedDesired = {
       guildId: 'G',
+      members: [],
       roles: [],
       channels: [
         {
@@ -305,6 +313,7 @@ describe('computeDiff — channel overwrite changes', () => {
     });
     const desired: ParsedDesired = {
       guildId: 'G',
+      members: [],
       roles: [],
       channels: [
         {
@@ -343,6 +352,7 @@ describe('computeDiff — channel overwrite changes', () => {
     });
     const desired: ParsedDesired = {
       guildId: 'G',
+      members: [],
       roles: [],
       channels: [
         {
@@ -379,6 +389,7 @@ describe('computeDiff — channel overwrite changes', () => {
     });
     const desired: ParsedDesired = {
       guildId: 'G',
+      members: [],
       roles: [],
       channels: [
         {
@@ -415,6 +426,7 @@ describe('computeDiff — channel overwrite changes', () => {
     });
     const desired: ParsedDesired = {
       guildId: 'G',
+      members: [],
       roles: [],
       channels: [
         {
@@ -443,6 +455,7 @@ describe('computeDiff — MissingTarget', () => {
     const live = minimalLive();
     const desired: ParsedDesired = {
       guildId: 'G',
+      members: [],
       roles: [{ id: 'NONEXISTENT', permissions: VC }],
       channels: [],
     };
@@ -457,6 +470,7 @@ describe('computeDiff — MissingTarget', () => {
     const live = minimalLive();
     const desired: ParsedDesired = {
       guildId: 'G',
+      members: [],
       roles: [],
       channels: [{ id: 'GHOST_CH', overwrites: [] }],
     };
@@ -480,6 +494,7 @@ describe('computeDiff — MissingTarget', () => {
     });
     const desired: ParsedDesired = {
       guildId: 'G',
+      members: [],
       roles: [],
       channels: [{ id: 'T1', overwrites: [] }],
     };
@@ -509,6 +524,7 @@ describe('computeDiff — explicit subset: live-only targets never removed', () 
     });
     const desired: ParsedDesired = {
       guildId: 'G',
+      members: [],
       roles: [], // R_UNMANAGED is not listed
       channels: [],
     };
@@ -532,6 +548,7 @@ describe('computeDiff — explicit subset: live-only targets never removed', () 
     });
     const desired: ParsedDesired = {
       guildId: 'G',
+      members: [],
       roles: [],
       channels: [
         { id: 'C1', overwrites: [] }, // channel listed but no overwrites desired
@@ -574,6 +591,7 @@ describe('computeDiff — deterministic order', () => {
     });
     const desired: ParsedDesired = {
       guildId: 'G',
+      members: [],
       roles: [
         { id: 'R1', permissions: VC },
         { id: 'R2', permissions: SM },
@@ -621,6 +639,7 @@ describe('computeDiff — deterministic order', () => {
     });
     const desired: ParsedDesired = {
       guildId: 'G',
+      members: [],
       roles: [
         { id: 'R1', permissions: VC },
         { id: 'R2', permissions: SM },
@@ -647,6 +666,7 @@ describe('computeDiff — deterministic order', () => {
     });
     const desired: ParsedDesired = {
       guildId: 'G',
+      members: [],
       roles: [],
       channels: [
         { id: 'C2', overwrites: [{ id: 'G', type: 'role', allow: SM, deny: NONE }] },
@@ -679,6 +699,7 @@ describe('computeDiff — mixed scenarios', () => {
     });
     const desired: ParsedDesired = {
       guildId: 'G',
+      members: [],
       roles: [
         { id: 'R_EXISTS', permissions: fromFlagNames(['ViewChannel', 'SendMessages']) }, // adds SM
         { id: 'R_GHOST', permissions: VC }, // missing in live

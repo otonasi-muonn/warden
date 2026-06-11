@@ -38,8 +38,13 @@ const arbGuild: fc.Arbitrary<Guild> = fc
   .map(({ everyonePerms, roles, members }): Guild => {
     const roleIds = roles.map((_, i) => `r${String(i)}`);
     const roleObjs: Role[] = [
-      { id: 'g', permissions: everyonePerms, position: 0 },
-      ...roles.map((r, i) => ({ id: roleIds[i]!, permissions: r.perms, position: r.position })),
+      { id: 'g', permissions: everyonePerms, position: 0, managed: false },
+      ...roles.map((r, i) => ({
+        id: roleIds[i]!,
+        permissions: r.perms,
+        position: r.position,
+        managed: false,
+      })),
     ];
     const memberObjs: Member[] = members.map((m, i) => ({
       userId: `u${String(i)}`,

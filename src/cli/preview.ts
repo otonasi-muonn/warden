@@ -43,6 +43,12 @@ export function printPreview(diff: Diff, report: SafetyReport): void {
         if (allowRemoved.length > 0) console.log(`    - allow 削除: ${allowRemoved.join(', ')}`);
         if (denyAdded.length > 0) console.log(`    + deny 追加: ${denyAdded.join(', ')}`);
         if (denyRemoved.length > 0) console.log(`    - deny 削除: ${denyRemoved.join(', ')}`);
+      } else if (change.kind === 'member-roles') {
+        console.log(`  [メンバーロール] id=${change.userId}`);
+        if (change.rolesAdded.length > 0)
+          console.log(`    + 付与: ${change.rolesAdded.join(', ')}`);
+        if (change.rolesRemoved.length > 0)
+          console.log(`    - 剥奪: ${change.rolesRemoved.join(', ')}`);
       }
     }
   }
@@ -51,9 +57,11 @@ export function printPreview(diff: Diff, report: SafetyReport): void {
     console.log(`\n── ⚠ 強い権限の警告 (${String(report.dangerWarnings.length)} 件) ──`);
     for (const w of report.dangerWarnings) {
       const loc =
-        w.channelId !== undefined
-          ? `チャンネル ${w.channelId} / 対象 ${w.targetId}`
-          : `ロール ${w.targetId}`;
+        w.kind === 'member-roles'
+          ? `メンバー ${w.targetId}（付与ロール経由）`
+          : w.channelId !== undefined
+            ? `チャンネル ${w.channelId} / 対象 ${w.targetId}`
+            : `ロール ${w.targetId}`;
       console.log(`  ⚠ ${loc}: ${w.permissions.join(', ')}`);
     }
   }

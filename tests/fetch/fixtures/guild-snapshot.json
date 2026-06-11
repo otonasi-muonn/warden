@@ -5,12 +5,14 @@
     {
       "id": "1512029274650050680",
       "permissions": "2248473465835073",
-      "position": 0
+      "position": 0,
+      "managed": false
     },
     {
       "id": "1512030157420892193",
       "permissions": "8",
-      "position": 1
+      "position": 1,
+      "managed": false
     }
   ],
   "members": [

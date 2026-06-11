@@ -101,8 +101,20 @@ describe('renderOverview', () => {
       id: 'g',
       ownerId: 'nobody',
       roles: [
-        { id: 'g', permissions: perms('ViewChannel'), position: 0, name: '@everyone' },
-        { id: 'rid', permissions: perms('BanMembers'), position: 5, name: 'Moderator' },
+        {
+          id: 'g',
+          permissions: perms('ViewChannel'),
+          position: 0,
+          name: '@everyone',
+          managed: false,
+        },
+        {
+          id: 'rid',
+          permissions: perms('BanMembers'),
+          position: 5,
+          name: 'Moderator',
+          managed: false,
+        },
       ],
       members: [{ userId: 'uid', roleIds: ['rid'], displayName: 'Alice' }],
       channels: [],

@@ -53,7 +53,12 @@ const arbLiveGuild: fc.Arbitrary<Guild> = fc
       .tuple(
         ...extraRoleIds.map((id) =>
           arbPerms.map(
-            (p): Role => ({ id, permissions: p, position: extraRoleIds.indexOf(id) + 1 }),
+            (p): Role => ({
+              id,
+              permissions: p,
+              position: extraRoleIds.indexOf(id) + 1,
+              managed: false,
+            }),
           ),
         ),
       )
@@ -100,7 +105,10 @@ const arbLiveGuild: fc.Arbitrary<Guild> = fc
       ([everyonePerms, extraRoles, channels]): Guild => ({
         id: guildId,
         ownerId: 'owner',
-        roles: [{ id: guildId, permissions: everyonePerms, position: 0 }, ...extraRoles],
+        roles: [
+          { id: guildId, permissions: everyonePerms, position: 0, managed: false },
+          ...extraRoles,
+        ],
         members: [],
         channels,
       }),
@@ -168,6 +176,7 @@ const arbDesiredSubset = (live: Guild): fc.Arbitrary<ParsedDesired> => {
       guildId: live.id,
       roles,
       channels,
+      members: [],
     }),
   );
 };

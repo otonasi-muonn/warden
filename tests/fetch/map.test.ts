@@ -40,22 +40,28 @@ describe('mapChannelType — exhaustive over Discord channel types', () => {
 describe('mapRole / mapOverwrite — bitfield → decimal string', () => {
   it('maps role permissions and keeps position', () => {
     const bits = PermissionFlagsBits.ViewChannel | PermissionFlagsBits.SendMessages;
-    expect(mapRole({ id: 'r', permissions: bf(bits), position: 3 })).toEqual({
+    expect(mapRole({ id: 'r', permissions: bf(bits), position: 3, managed: false })).toEqual({
       id: 'r',
       permissions: String(bits),
       position: 3,
+      managed: false,
     });
   });
 
   it('maps empty permissions to "0"', () => {
-    expect(mapRole({ id: 'r', permissions: bf(0n), position: 0 }).permissions).toBe('0');
+    expect(mapRole({ id: 'r', permissions: bf(0n), position: 0, managed: false }).permissions).toBe(
+      '0',
+    );
   });
 
   it('carries the display name through when present, omits it when absent', () => {
-    expect(mapRole({ id: 'r', name: 'Moderator', permissions: bf(0n), position: 1 }).name).toBe(
-      'Moderator',
+    expect(
+      mapRole({ id: 'r', name: 'Moderator', permissions: bf(0n), position: 1, managed: false })
+        .name,
+    ).toBe('Moderator');
+    expect('name' in mapRole({ id: 'r', permissions: bf(0n), position: 1, managed: true })).toBe(
+      false,
     );
-    expect('name' in mapRole({ id: 'r', permissions: bf(0n), position: 1 })).toBe(false);
   });
 
   it('maps overwrite type and allow/deny', () => {

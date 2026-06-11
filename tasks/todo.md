@@ -355,3 +355,29 @@ gitignore file）・**apply は人間ゲート**（Skill は助言まで・自�
 - ADR-004 で ADR-003 の仮名化決定のみ supersede。
 - **旧『残課題（M6・DoD 付き）』表の無効化**: 「deny ルールの実機検証」「live smoke（仮名化版）」「品質 eval（仮名前提）」「敵対的検証パス（仮名所見）」は仮名化撤去で**前提消滅＝無効**（deny ルール `.claude/settings.json` ごと削除）。撤去後の有効な残課題は: ①Discord Developer Policy×GUILD_MEMBERS の整合を人間が再確認（実名化で重要度↑・ADR-004 escalate 継承） ②`sekkei.md` §5.6/§10 判断3 が仮名化記述のまま（ユーザーの「sekkei は触らず」既定方針に従い未修正・ADR-004 が真値） ③実名 payload の品質 eval（人手）。
 - **撤去後 live smoke 済み [OBSERVED 2026-06-11]**: `npm run ai-audit -- <testGuild>` がテストサーバーで valid JSON（roles6/members4/channels4・everyoneRoleId===guildId・perms は全てフラグ名文字列・bigint 無し・M4 findings3 件・実名あり）を出力。撤去後配線を実機接地。
+
+---
+
+# 第3段階 — メンバーのロール付与/剥奪（M5 操作層に相乗り・ADR-005）
+
+ai-dlc 壁打ちで 4 決定（M5 相乗り / 差分 add/remove / `Role.managed` 追加 / 危険ロール付与は `--confirm-dangerous`）。新サブシステムを作らず M5 の `desired→diff→guard→apply` に 1 change-kind を追加。
+
+## ゲート（着地状況）
+
+- [x] **ドメイン**: `Role.managed: boolean` 追加（display 的・engine/analysis は読まない・guard feasibility のみ）。fetch/map で discord.js `.managed` から populate（Sonnet 委譲・ripple 完了）。
+- [x] **純粋コア（engine 級・100%cov）**: `desired.ts`（`members:[{id,roleIds}]` 明示サブセット・@everyone 拒否・fail-loud）/ `diff.ts`（`MemberRolesChange` 差分 + member `MissingTarget`）/ `apply-in-memory.ts`（member overlay・**存在しないロールは加えない**＝engine 不変条件を守る）/ `guard.ts`（層3: 付与/剥奪は bot 最上位 position 未満 + managed 不可 + 付与先ロール存在、層1: 危険ロール付与 danger）。operate 4 ファイル 100% lines/funcs/branches。
+- [x] **CLI 無改変**: `plan`/`apply` は Change union に対し汎用 → メンバーも hard gate（infeasible 拒否 / `--confirm` / 危険は `--confirm-dangerous`）を素通り。`preview.ts` のみ member 表示を追加。
+- [ ] **IO（Sonnet 委譲・進行中）**: `apply-source.ts` の `member.roles.add/remove`（差分）契約 stub テスト + `observe-member-roles.ts`（bot 自身の membership で add/remove を実接地・bounded）。
+- [ ] **機械ゲート**: `npm run check` 緑（374 passed）+ operate mutation ≥90%（実行中）。
+- [ ] **レビュー**: devils-advocate（必須）+ final-architect（PR 前）+ multi-perspective（安全クリティカル）+ compliance（メンバーデータ）。
+- [ ] **live smoke（人手）**: 使い捨て/テストギルドで `member.roles.add/remove` を実接地（observe スクリプト）。
+
+## 残課題（DoD 付き）
+
+| 項目                          | 完了条件                                                                                         | 優先度 | 依存    |
+| ----------------------------- | ------------------------------------------------------------------------------------------------ | ------ | ------- |
+| operate mutation ≥90%         | `npm run mutation`（operate）が break 90% 以上                                                   | 高     | —       |
+| apply-source 契約 + 接地      | member 書込の stub テスト緑 + observe スクリプトを実ギルドで 1 回観測（add merge / remove 冪等） | 高     | Sonnet  |
+| live smoke（危険/上位ロール） | managed/上位ロール付与が infeasible で弾かれることを実ギルドで確認                               | 中     | observe |
+
+- **member 書込 live smoke 済み [OBSERVED 2026-06-11]**: `npm run observe-member-roles` で `roles.add` マージ / `roles.remove` 剥奪を test サーバー（bot 自身の membership・throwaway role）で確認。apply-source の delta 前提が接地。初回は stale cache で false negative → force-fetch で是正。機械ゲート: operate 100%cov / mutation 95.01% / check 緑（379 passed）。多層レビュー（devils/multi-perspective/compliance）反映済（Admin-infeasible は実観測で却下）。

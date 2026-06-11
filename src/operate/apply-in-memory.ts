@@ -1,6 +1,6 @@
 import { subtract, union } from '../domain/permissions.js';
-import type { Channel, ChannelOverwrite, Guild, Role } from '../domain/types.js';
-import type { Diff, OverwriteChange, RolePermissionChange } from './diff.js';
+import type { Channel, ChannelOverwrite, Guild, Member, Role } from '../domain/types.js';
+import type { Diff, MemberRolesChange, OverwriteChange, RolePermissionChange } from './diff.js';
 
 /**
  * Overlay a {@link Diff} onto a copy of the live guild to produce the "desired guild",
@@ -16,10 +16,13 @@ export function applyDiff(live: Guild, diff: Diff): Guild {
   const roleChanges = new Map<string, RolePermissionChange>();
   const overwriteAdditions = new Map<string, OverwriteChange[]>();
   const overwriteModifications = new Map<string, Map<string, OverwriteChange>>();
+  const memberChanges = new Map<string, MemberRolesChange>();
 
   for (const change of diff.changes) {
     if (change.kind === 'role-permissions') {
       roleChanges.set(change.roleId, change);
+    } else if (change.kind === 'member-roles') {
+      memberChanges.set(change.userId, change);
     } else if (change.kind === 'channel-overwrite') {
       const owKey = `${change.targetType}:${change.targetId}`;
       if (change.op === 'add') {
@@ -79,5 +82,19 @@ export function applyDiff(live: Guild, diff: Diff): Guild {
     return { ...ch, overwrites: newOverwrites };
   });
 
-  return { ...live, roles: newRoles, channels: newChannels };
+  const liveRoleIds = new Set(live.roles.map((r) => r.id));
+  const newMembers: Member[] = live.members.map((m) => {
+    const c = memberChanges.get(m.userId);
+    if (c === undefined) return { ...m };
+    const removed = new Set(c.rolesRemoved);
+    const kept = m.roleIds.filter((r) => !removed.has(r));
+    const keptSet = new Set(kept);
+    // Only add roles that EXIST on the guild: a desired role id with no live role is surfaced as
+    // infeasible by guard, and must NOT enter a member's roleIds (the engine requires roleIds ⊆
+    // roles — analyzeGuild would throw). Already-held roles are filtered to avoid duplicates.
+    const added = c.rolesAdded.filter((r) => !keptSet.has(r) && liveRoleIds.has(r));
+    return { ...m, roleIds: [...kept, ...added] };
+  });
+
+  return { ...live, roles: newRoles, channels: newChannels, members: newMembers };
 }

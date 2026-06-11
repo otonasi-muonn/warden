@@ -17,6 +17,8 @@ export interface JsonRole {
   id: string;
   permissions: PermissionName[];
   position: number;
+  /** Defaults to false when absent from the JSON fixture. */
+  managed?: boolean;
 }
 export interface JsonOverwrite {
   id: string;
@@ -73,6 +75,7 @@ const parseRole = (r: JsonRole): Role => ({
   id: r.id,
   permissions: fromFlagNames(r.permissions),
   position: r.position,
+  managed: r.managed ?? false,
 });
 
 /** Convert a JSON guild snapshot (flag-name permissions) into a domain {@link Guild}. */

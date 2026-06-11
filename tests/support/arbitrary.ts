@@ -48,8 +48,13 @@ export const arbScenario: fc.Arbitrary<Scenario> = fc
     );
 
     const roles: Role[] = [
-      { id: guildId, permissions: spec.everyonePerms, position: 0 },
-      ...spec.rolePerms.map((p, i) => ({ id: roleIds[i]!, permissions: p, position: i + 1 })),
+      { id: guildId, permissions: spec.everyonePerms, position: 0, managed: false },
+      ...spec.rolePerms.map((p, i) => ({
+        id: roleIds[i]!,
+        permissions: p,
+        position: i + 1,
+        managed: false,
+      })),
     ];
 
     const overwriteTargets: { id: Snowflake; type: 'role' | 'member' }[] = [

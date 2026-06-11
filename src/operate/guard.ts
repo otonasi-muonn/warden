@@ -10,23 +10,24 @@ import {
   union,
   type PermissionName,
 } from '../domain/permissions.js';
-import type { Guild, Snowflake } from '../domain/types.js';
+import type { Guild, Role, Snowflake } from '../domain/types.js';
 import type { Diff, RolePermissionChange } from './diff.js';
 
 /**
  * Pure safety evaluation of a {@link Diff} (sekkei §5.5 安全機構). Three layers:
  *
  *  1. 強い権限の警告 — any change that INCREASES a DANGEROUS capability: adding the bit to
- *     a role's perms, adding it to an overwrite's allow, OR removing it from an overwrite's
- *     deny (un-restricting) → a {@link DangerWarning}.
+ *     a role's perms, adding it to an overwrite's allow, removing it from an overwrite's deny
+ *     (un-restricting), OR granting a member a role that carries dangerous perms → a {@link DangerWarning}.
  *  2. anomaly-delta — re-run the M4 analyzer on live vs the desired guild and surface
  *     findings present ONLY in desired ({@link newAnomalies}). This catches a newly-introduced
  *     AN-ESCALATION (self-escalation), AN-OVERBROAD, etc. NOTE: it is bounded by the analyzer's
  *     own detector coverage — it is a notification of introduced anomalies, NOT a total safety
  *     net. Layer 1 is the direct dangerous-grant signal.
  *  3. Discord 階層 feasibility — the bot can only edit roles below its own highest role,
- *     and cannot grant Administrator it does not itself hold. Infeasible changes (incl.
- *     missing/thread targets from the diff) → {@link InfeasibleChange}.
+ *     cannot grant Administrator it does not itself hold, and (for member role assignment) can
+ *     only add/remove roles below its highest and never managed/booster roles. Infeasible
+ *     changes (incl. missing/thread targets from the diff) → {@link InfeasibleChange}.
  *
  * PRECONDITION: `live`/`desired` MUST be COMPLETE snapshots (full member list). The member-
  * dependent detectors (AN-ESCALATION, AN-DEAD-ROLE) are run with `complete: true`; on a partial
@@ -38,12 +39,12 @@ import type { Diff, RolePermissionChange } from './diff.js';
 
 /** A change that adds a dangerous permission — requires two-step confirmation before apply. */
 export interface DangerWarning {
-  readonly kind: 'role-permissions' | 'channel-overwrite';
-  /** The role id (role change) or the overwrite target id (overwrite change). */
+  readonly kind: 'role-permissions' | 'channel-overwrite' | 'member-roles';
+  /** The role id (role change), the overwrite target id, or the member id (member-roles change). */
   readonly targetId: Snowflake;
   /** Present for overwrite changes. */
   readonly channelId?: Snowflake;
-  /** The dangerous permission names being added. */
+  /** The dangerous permission names being added (for member-roles: gained via the granted roles). */
   readonly permissions: readonly PermissionName[];
 }
 
@@ -53,7 +54,8 @@ export interface InfeasibleChange {
     | 'missing-target'
     | 'thread-target'
     | 'role-above-bot'
-    | 'grant-admin-without-admin';
+    | 'grant-admin-without-admin'
+    | 'managed-role';
   readonly targetId: Snowflake;
   readonly detail: string;
 }
@@ -110,6 +112,7 @@ export function evaluateSafety(
 ): SafetyReport {
   const dangerWarnings: DangerWarning[] = [];
   const infeasible: InfeasibleChange[] = [];
+  const liveRoleById = new Map(live.roles.map((r) => [r.id, r]));
 
   // Layer 1 (danger) + missing/thread targets — one walk over the changes.
   for (const change of diff.changes) {
@@ -133,6 +136,23 @@ export function evaluateSafety(
           kind: 'channel-overwrite',
           targetId: change.targetId,
           channelId: change.channelId,
+          permissions: toFlagNames(dangerous),
+        });
+      }
+    } else if (change.kind === 'member-roles') {
+      // Granting a role that carries dangerous permissions gives the member that capability.
+      // (Removing roles never increases capability.) Layer 2 (anomaly-delta) additionally
+      // catches a resulting AN-ESCALATION on the post-change guild.
+      let dangerous = NONE;
+      for (const roleId of change.rolesAdded) {
+        const role = liveRoleById.get(roleId);
+        if (role !== undefined)
+          dangerous = union(dangerous, intersect(role.permissions, DANGEROUS));
+      }
+      if (dangerous !== NONE) {
+        dangerWarnings.push({
+          kind: 'member-roles',
+          targetId: change.userId,
           permissions: toFlagNames(dangerous),
         });
       }
@@ -174,6 +194,49 @@ export function evaluateSafety(
         targetId: role.id,
         detail: `bot 自身が Administrator を持たないため付与できない`,
       });
+    }
+  }
+
+  // Layer 3 (member role assignment feasibility): the bot can only add/remove roles BELOW its own
+  // highest role, and never managed (bot/integration/booster) roles. A desired role absent from the
+  // live guild can't be assigned. One reason per role (managed takes precedence over above-bot).
+  const checkAssignable = (role: Role, userId: Snowflake): void => {
+    if (role.managed) {
+      infeasible.push({
+        reason: 'managed-role',
+        targetId: role.id,
+        detail: `ロール ${role.id} は managed（bot/integration/booster）のため付与/剥奪できない（メンバー ${userId}）`,
+      });
+      return;
+    }
+    if (role.position >= botHighest) {
+      infeasible.push({
+        reason: 'role-above-bot',
+        targetId: role.id,
+        detail: `ロール ${role.id}（position ${String(role.position)}）は bot の最上位 position ${String(botHighest)} 以上で付与/剥奪不可（メンバー ${userId}）`,
+      });
+    }
+  };
+  for (const change of diff.changes) {
+    if (change.kind !== 'member-roles') continue;
+    // Added roles come from desired and MAY not exist (user-authored) → validate existence.
+    for (const roleId of change.rolesAdded) {
+      const role = liveRoleById.get(roleId);
+      if (role === undefined) {
+        infeasible.push({
+          reason: 'missing-target',
+          targetId: roleId,
+          detail: `ロール ${roleId} がライブに存在しないためメンバー ${change.userId} へ付与不可`,
+        });
+        continue;
+      }
+      checkAssignable(role, change.userId);
+    }
+    // Removed roles are always live roles (a member's live roleIds ⊆ guild.roles), so iterate the
+    // live roles directly — there is no missing-role case to defend against here.
+    const removed = new Set(change.rolesRemoved);
+    for (const role of live.roles) {
+      if (removed.has(role.id)) checkAssignable(role, change.userId);
     }
   }
 

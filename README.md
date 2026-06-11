@@ -22,7 +22,7 @@ npm run check   # lint + typecheck + test
 
 ## 状態
 
-第1段階（**閲覧**）+ 第2段階（構造変更の**操作層 M5・書き込み**）+ **AI 監査（M6・鍵不要 Skill・閲覧/助言）**が完成。認証・メンバー操作は次段階。
+第1段階（**閲覧**）+ 第2段階（構造変更の**操作層 M5**）+ 第3段階（**メンバーのロール付与/剥奪**）+ **AI 監査（M6・鍵不要 Skill）**が完成。認証ゲート（M3.5）・コマンド権限書込（OAuth2）は次段階。
 
 - ✅ 開発基盤 + 実効権限計算エンジン（チャンネル/ギルド権限ビット。一次情報＋実サーバーで接地）
 - ✅ 状態取得層（discord.js → ドメイン Guild）+ 読み取り CLI
@@ -53,7 +53,18 @@ npm run check   # lint + typecheck + test
   既定は dry-run。`--confirm` で初めて書き込み、guard が実行不可（infeasible）を検出したら拒否、強い権限変更
   （requiresTwoStepConfirm）は `--confirm-dangerous` を要求。失敗時は停止し、再実行で残差分のみ適用（冪等）。
   書込の核心挙動（overwrite の null クリア / role の絶対値置換）は実サーバー観測で接地済み。
-  **メンバー操作・コマンド権限の書き込みは範囲外**。
+
+- ✅ メンバー操作（第3段階・**ロールの付与/剥奪**。M5 の plan→apply に相乗り。ADR [`docs/decisions/ADR-005-member-role-assignment.md`](docs/decisions/ADR-005-member-role-assignment.md)）
+
+  同じ desired ファイルに `members` を足すだけ（同じ `plan`/`apply` コマンド）。各メンバーの `roleIds` は**目標の絶対集合**、
+  差分（add/remove）を計算して `member.roles.add/remove` で適用（managed/booster ロールは触らない）。
+
+  ```jsonc
+  { "guildId": "123", "members": [{ "id": "456", "roleIds": ["789"] }] }
+  ```
+
+  guard 拡張: bot 最上位 position 未満のロールのみ付与/剥奪可・managed ロール不可・危険権限を持つロールの付与は
+  `--confirm-dangerous` を要求。**コマンド権限の書き込み（OAuth2）は範囲外**。
 
 - ✅ AI 監査（M6・**鍵不要のリポジトリ Skill・閲覧/助言**。guild の権限構造 + M4 findings を Claude Code に渡して
   曖昧リスクを助言させる。ADR [`docs/decisions/ADR-004-m6-drop-pseudonymization.md`](docs/decisions/ADR-004-m6-drop-pseudonymization.md)）
@@ -68,4 +79,4 @@ npm run check   # lint + typecheck + test
   **助言**で、構造変更は必ず人間ゲートの `plan`→`apply` を通す（Skill は apply を自動実行しない）。
   Skill: `.claude/skills/warden-permission-audit/`。
 
-- ⬜ 認証ゲート（M3.5）/ メンバー操作（第3段階）/ コマンド権限書込（OAuth2）
+- ⬜ 認証ゲート（M3.5）/ コマンド権限書込（OAuth2）

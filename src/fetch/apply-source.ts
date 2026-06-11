@@ -28,7 +28,8 @@ import type { Change } from '../operate/diff.js';
  */
 
 export interface AppliedChange {
-  readonly kind: 'role-permissions' | 'channel-overwrite';
+  readonly kind: 'role-permissions' | 'channel-overwrite' | 'member-roles';
+  /** Role id, overwrite target id, or member (user) id. */
   readonly targetId: Snowflake;
   /** Present for overwrite changes. */
   readonly channelId?: Snowflake;
@@ -66,7 +67,9 @@ const overwriteEditOptions = (
   return options;
 };
 
-const REASON = 'warden: structure apply (M5 Slice B)';
+const REASON = 'warden: structure apply (M5)';
+/** Distinct audit-log reason so member role changes are legible in Discord's audit log (ADR-005). */
+const MEMBER_REASON = 'warden: member role apply (ADR-005)';
 
 /**
  * Apply the structural `changes` to the live guild, pushing each target's absolute desired
@@ -116,6 +119,16 @@ export async function applyChanges(
           targetId: change.targetId,
           channelId: change.channelId,
         });
+      } else if (change.kind === 'member-roles') {
+        // Member roles are written as a DELTA (add/remove), not an absolute set — so managed/booster
+        // roles the member holds are never touched (ADR-005). Both calls are idempotent.
+        // add THEN remove, sequentially (each is its own PATCH). If add succeeds but remove fails,
+        // stop-on-failure records it; re-running plan/apply converges (add is then a no-op).
+        const m = await guild.members.fetch(change.userId);
+        if (change.rolesAdded.length > 0) await m.roles.add(change.rolesAdded, MEMBER_REASON);
+        if (change.rolesRemoved.length > 0)
+          await m.roles.remove(change.rolesRemoved, MEMBER_REASON);
+        applied.push({ kind: 'member-roles', targetId: change.userId });
       }
       // `missing-target` is gated out by the CLI before apply — skipped defensively.
     } catch (e: unknown) {

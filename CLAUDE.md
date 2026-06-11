@@ -71,5 +71,10 @@ stdout に出し、Claude Code が読んで助言する。**名前は意図を�
 PII でなく自分のサーバー監査前提＝仮名化は ADR-004 で撤去）。所見は助言・構造変更は人間ゲートの plan→apply を通す
 （Skill は apply を自動実行しない）。`src/ai-audit/serialize.ts` は純粋な payload 整形（display 級＝通常テスト・eslint で
 discord.js 非依存は維持）、CLI は coverage 除外 + smoke（ADR `docs/decisions/ADR-004-m6-drop-pseudonymization.md`）。
-次マイルストーン: 認証ゲート（M3.5）/ メンバー操作（第3段階）。
-権限ビットはチャンネル/ギルド + コマンド。**メンバーのロール付与/剥奪（第3段階）・コマンド権限の書き込み（OAuth2）は範囲外**。
+/ **メンバー操作（第3段階・§5.5・ADR-005）**＝ロールの付与/剥奪を M5 の plan→apply に相乗り。desired に
+`members:[{id,roleIds}]`（絶対集合）を足すと `diff` が `MemberRolesChange`（差分 add/remove）を出し、`apply` が
+`member.roles.add/remove` で適用。guard は層3 で「bot 最上位 position 未満のロールのみ・managed/booster 不可・付与先存在」、
+層1 で「危険権限ロールの付与は `--confirm-dangerous`」を課す。**managed ロールは差分 remove から除外**（@everyone 同様の暗黙・
+diff 段階）。`Role.managed` を追加したが engine/analysis は読まず guard のみ（display 同様）。member 書込は delta（絶対値でない）。
+次マイルストーン: 認証ゲート（M3.5）/ コマンド権限書込（OAuth2）。
+権限ビットはチャンネル/ギルド + コマンド。**コマンド権限の書き込み（OAuth2）は範囲外**。

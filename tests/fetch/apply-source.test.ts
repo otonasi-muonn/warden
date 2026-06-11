@@ -24,19 +24,29 @@ interface StubChannel {
   permissionOverwrites: { edit: ReturnType<typeof vi.fn> };
 }
 
+interface StubMember {
+  roles: {
+    add: ReturnType<typeof vi.fn>;
+    remove: ReturnType<typeof vi.fn>;
+  };
+}
+
 interface StubGuild {
   roles: { fetch: ReturnType<typeof vi.fn> };
   channels: { fetch: ReturnType<typeof vi.fn> };
+  members: { fetch: ReturnType<typeof vi.fn> };
 }
 
 /**
  * Build a stub Client whose `guilds.fetch` resolves to a stub guild.
  * Each role id maps to a `setPermissions` spy; each channel id maps to a
- * `permissionOverwrites.edit` spy. Unknown ids resolve to `null` (live-not-found).
+ * `permissionOverwrites.edit` spy; each user id maps to a `StubMember`.
+ * Unknown ids resolve to `null` (live-not-found).
  */
 function makeClient(opts: {
   roles?: Record<string, StubRole>;
   channels?: Record<string, StubChannel>;
+  members?: Record<string, StubMember>;
 }): { client: Client; guild: StubGuild } {
   const guild: StubGuild = {
     roles: {
@@ -47,6 +57,11 @@ function makeClient(opts: {
     channels: {
       fetch: vi.fn((id: string) =>
         Promise.resolve(opts.channels !== undefined ? (opts.channels[id] ?? null) : null),
+      ),
+    },
+    members: {
+      fetch: vi.fn((id: string) =>
+        Promise.resolve(opts.members !== undefined ? (opts.members[id] ?? null) : null),
       ),
     },
   };
@@ -66,6 +81,15 @@ function makeRole(): StubRole {
 
 function makeChannel(): StubChannel {
   return { permissionOverwrites: { edit: vi.fn().mockResolvedValue(undefined) } };
+}
+
+function makeMember(): StubMember {
+  return {
+    roles: {
+      add: vi.fn().mockResolvedValue(undefined),
+      remove: vi.fn().mockResolvedValue(undefined),
+    },
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -387,5 +411,158 @@ describe('applyChanges — defensive: desired state missing overwrite (line ~103
     expect(result.stoppedAt).toBeDefined();
     expect(result.stoppedAt!.message).toMatch(/desired state missing overwrite/);
     expect(result.stoppedAt!.change).toStrictEqual(change);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// member-roles tests
+// ---------------------------------------------------------------------------
+
+const USER_ID = 'u1';
+const ROLE_ADDED_ID = 'ra1';
+const ROLE_REMOVED_ID = 'rr1';
+
+describe('applyChanges — member-roles: add and remove', () => {
+  it('fetches the member, calls roles.add and roles.remove with the right ids and reason, records applied', async () => {
+    const stubMember = makeMember();
+    const { client, guild } = makeClient({ members: { [USER_ID]: stubMember } });
+
+    const change: Change = {
+      kind: 'member-roles',
+      userId: USER_ID,
+      rolesAdded: [ROLE_ADDED_ID],
+      rolesRemoved: [ROLE_REMOVED_ID],
+    };
+
+    const result = await applyChanges(client, GUILD_ID, [change], desired);
+
+    // members.fetch was called with the correct user id
+    expect(guild.members.fetch).toHaveBeenCalledWith(USER_ID);
+
+    // roles.add called once with the added ids and the warden reason string
+    expect(stubMember.roles.add).toHaveBeenCalledTimes(1);
+    const [addedIds, addReason] = stubMember.roles.add.mock.calls[0] as [readonly string[], string];
+    expect(addedIds).toStrictEqual([ROLE_ADDED_ID]);
+    expect(typeof addReason).toBe('string');
+    expect(addReason.length).toBeGreaterThan(0);
+
+    // roles.remove called once with the removed ids and a reason string
+    expect(stubMember.roles.remove).toHaveBeenCalledTimes(1);
+    const [removedIds, removeReason] = stubMember.roles.remove.mock.calls[0] as [
+      readonly string[],
+      string,
+    ];
+    expect(removedIds).toStrictEqual([ROLE_REMOVED_ID]);
+    expect(typeof removeReason).toBe('string');
+    expect(removeReason.length).toBeGreaterThan(0);
+
+    // applied records the member change
+    expect(result.applied).toHaveLength(1);
+    expect(result.applied[0]).toStrictEqual({ kind: 'member-roles', targetId: USER_ID });
+    expect(result.stoppedAt).toBeUndefined();
+  });
+});
+
+describe('applyChanges — member-roles: only rolesAdded (empty rolesRemoved)', () => {
+  it('calls roles.add but NOT roles.remove when rolesRemoved is empty', async () => {
+    const stubMember = makeMember();
+    const { client } = makeClient({ members: { [USER_ID]: stubMember } });
+
+    const change: Change = {
+      kind: 'member-roles',
+      userId: USER_ID,
+      rolesAdded: [ROLE_ADDED_ID],
+      rolesRemoved: [],
+    };
+
+    const result = await applyChanges(client, GUILD_ID, [change], desired);
+
+    expect(stubMember.roles.add).toHaveBeenCalledTimes(1);
+    expect(stubMember.roles.remove).not.toHaveBeenCalled();
+
+    expect(result.applied).toHaveLength(1);
+    expect(result.applied[0]).toStrictEqual({ kind: 'member-roles', targetId: USER_ID });
+    expect(result.stoppedAt).toBeUndefined();
+  });
+});
+
+describe('applyChanges — member-roles: only rolesRemoved (empty rolesAdded)', () => {
+  it('calls roles.remove but NOT roles.add when rolesAdded is empty', async () => {
+    const stubMember = makeMember();
+    const { client } = makeClient({ members: { [USER_ID]: stubMember } });
+
+    const change: Change = {
+      kind: 'member-roles',
+      userId: USER_ID,
+      rolesAdded: [],
+      rolesRemoved: [ROLE_REMOVED_ID],
+    };
+
+    const result = await applyChanges(client, GUILD_ID, [change], desired);
+
+    expect(stubMember.roles.add).not.toHaveBeenCalled();
+    expect(stubMember.roles.remove).toHaveBeenCalledTimes(1);
+
+    expect(result.applied).toHaveLength(1);
+    expect(result.applied[0]).toStrictEqual({ kind: 'member-roles', targetId: USER_ID });
+    expect(result.stoppedAt).toBeUndefined();
+  });
+});
+
+describe('applyChanges — member-roles: roles.add rejects → stop-on-failure', () => {
+  it('returns stoppedAt with the failing change and does not apply subsequent changes', async () => {
+    const ROLE_AFTER_ID = 'r_after_member';
+    const desiredWithRole: Guild = parseGuild({
+      id: GUILD_ID,
+      ownerId: 'owner',
+      roles: [{ id: ROLE_AFTER_ID, permissions: ['ViewChannel'], position: 1 }],
+      members: [],
+      channels: [],
+    });
+
+    const failingMember: StubMember = {
+      roles: {
+        add: vi.fn().mockRejectedValue(new Error('missing permissions')),
+        remove: vi.fn().mockResolvedValue(undefined),
+      },
+    };
+    const afterRole = makeRole(); // must not be called
+
+    const { client } = makeClient({
+      members: { [USER_ID]: failingMember },
+      roles: { [ROLE_AFTER_ID]: afterRole },
+    });
+
+    const memberChange: Change = {
+      kind: 'member-roles',
+      userId: USER_ID,
+      rolesAdded: [ROLE_ADDED_ID],
+      rolesRemoved: [],
+    };
+    const roleChange: Change = {
+      kind: 'role-permissions',
+      roleId: ROLE_AFTER_ID,
+      added: 0n,
+      removed: 0n,
+    };
+
+    // Must resolve (not reject) — stop-on-failure design
+    const result = await applyChanges(
+      client,
+      GUILD_ID,
+      [memberChange, roleChange],
+      desiredWithRole,
+    );
+
+    // Nothing was applied before the failure
+    expect(result.applied).toHaveLength(0);
+
+    // stoppedAt points to the member change with the error message
+    expect(result.stoppedAt).toBeDefined();
+    expect(result.stoppedAt!.change).toBe(memberChange);
+    expect(result.stoppedAt!.message).toContain('missing permissions');
+
+    // The subsequent role write was never invoked
+    expect(afterRole.setPermissions).not.toHaveBeenCalled();
   });
 });

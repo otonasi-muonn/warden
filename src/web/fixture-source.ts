@@ -39,6 +39,8 @@ interface FixtureRole {
   readonly id: string;
   readonly permissions: readonly string[];
   readonly position: number;
+  /** Defaults to false when absent from the JSON fixture. */
+  readonly managed?: boolean;
   readonly name?: string;
 }
 interface FixtureMember {
@@ -98,6 +100,7 @@ const toRole = (r: FixtureRole): Role => ({
   id: r.id,
   permissions: names(r.permissions),
   position: r.position,
+  managed: r.managed ?? false,
   ...(r.name !== undefined ? { name: r.name } : {}),
 });
 

@@ -8,8 +8,8 @@ const sample: Guild = {
   id: 'g',
   ownerId: 'u1',
   roles: [
-    { id: 'g', permissions: perms('ViewChannel'), position: 0 },
-    { id: 'r1', permissions: perms('ManageRoles'), position: 1, name: 'Mods' },
+    { id: 'g', permissions: perms('ViewChannel'), position: 0, managed: false },
+    { id: 'r1', permissions: perms('ManageRoles'), position: 1, name: 'Mods', managed: false },
   ],
   members: [{ userId: 'u1', roleIds: ['r1'], displayName: 'Alice' }],
   channels: [{ id: 'c1', type: 'text', overwrites: [], name: 'general' }],
@@ -87,7 +87,7 @@ describe('serializeAuditPayload', () => {
     const g: Guild = {
       id: 'g',
       ownerId: 'u1',
-      roles: [{ id: 'g', permissions: 0n, position: 0, name: '' }],
+      roles: [{ id: 'g', permissions: 0n, position: 0, name: '', managed: false }],
       members: [{ userId: 'u1', roleIds: [], displayName: '' }],
       channels: [{ id: 'c1', type: 'text', overwrites: [], name: '' }],
     };

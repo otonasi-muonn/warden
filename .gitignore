@@ -13,3 +13,6 @@ blob-report/
 .env
 .env.*
 !.env.example
+
+# desired-state files (M5/ADR-005) hold member/role/channel ids — operator-authored, keep out of git
+*.desired.json

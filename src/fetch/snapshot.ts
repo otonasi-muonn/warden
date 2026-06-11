@@ -20,6 +20,8 @@ export interface RoleSnapshot {
   readonly id: Snowflake;
   readonly permissions: string;
   readonly position: number;
+  /** True for Discord-managed roles (integration/bot-owned + booster). Carried from discord.js. */
+  readonly managed: boolean;
   /** Display name — carried for the UI; ignored by the engine. */
   readonly name?: string;
 }
@@ -64,6 +66,7 @@ const parseRole = (r: RoleSnapshot): Role => ({
   id: r.id,
   permissions: toPermissionSet(r.permissions),
   position: r.position,
+  managed: r.managed,
   ...(r.name !== undefined ? { name: r.name } : {}),
 });
 

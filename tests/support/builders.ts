@@ -20,10 +20,16 @@ export const TIMED_OUT_UNTIL = '2999-01-01T00:00:00.000Z';
 /** Build a permission set from flag names, e.g. `perms('ViewChannel', 'SendMessages')`. */
 export const perms = (...names: PermissionName[]): PermissionSet => fromFlagNames(names);
 
-export const role = (id: Snowflake, permissions: PermissionSet, position = 0): Role => ({
+export const role = (
+  id: Snowflake,
+  permissions: PermissionSet,
+  position = 0,
+  managed = false,
+): Role => ({
   id,
   permissions,
   position,
+  managed,
 });
 
 export const overwrite = (

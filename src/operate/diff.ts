@@ -36,17 +36,29 @@ export interface OverwriteChange {
 }
 
 /**
- * A desired target that cannot be diffed against live: the role/channel does not
+ * A member whose ROLE MEMBERSHIP should change (ADR-005). `rolesAdded`/`rolesRemoved` are the
+ * delta vs the live member's roles (at least one is non-empty). Delta — not absolute — so the
+ * write (`member.roles.add/remove`) never touches managed/booster roles the member already holds.
+ */
+export interface MemberRolesChange {
+  readonly kind: 'member-roles';
+  readonly userId: Snowflake;
+  readonly rolesAdded: readonly Snowflake[];
+  readonly rolesRemoved: readonly Snowflake[];
+}
+
+/**
+ * A desired target that cannot be diffed against live: the role/channel/member does not
  * exist, or the channel is a thread (threads carry no overwrites — they inherit the
  * parent's). Surfaced so guard can mark it infeasible; never silently dropped.
  */
 export interface MissingTarget {
   readonly kind: 'missing-target';
-  readonly targetType: 'role' | 'channel' | 'channel-thread';
+  readonly targetType: 'role' | 'channel' | 'channel-thread' | 'member';
   readonly id: Snowflake;
 }
 
-export type Change = RolePermissionChange | OverwriteChange | MissingTarget;
+export type Change = RolePermissionChange | OverwriteChange | MemberRolesChange | MissingTarget;
 
 export interface Diff {
   readonly changes: readonly Change[];
@@ -59,9 +71,10 @@ const overwriteKey = (type: OverwriteType, id: Snowflake): string => `${type}:${
  * (a change is emitted only when at least one is non-empty). Overwrites: per
  * (target,type), `add` if absent in live else `modify` with the four-way delta
  * (a `modify` is emitted only when the delta is non-empty). Targets absent in live,
- * or channels that are threads, become {@link MissingTarget}. Deterministic order:
- * roles in desired order, then channels in desired order, then overwrites in desired
- * order.
+ * or channels that are threads, become {@link MissingTarget}. Members: per managed member,
+ * `rolesAdded = desired \ live`, `rolesRemoved = live \ desired` (emitted only when non-empty);
+ * a member absent from live becomes a {@link MissingTarget}. Deterministic order: roles, then
+ * channels (then their overwrites), then members — all in desired order.
  */
 export function computeDiff(live: Guild, desired: ParsedDesired): Diff {
   const changes: Change[] = [];
@@ -133,6 +146,30 @@ export function computeDiff(live: Guild, desired: ParsedDesired): Diff {
           denyRemoved,
         });
       }
+    }
+  }
+
+  // Discord-managed roles (bot/integration/booster) are NEVER manually assigned/removed — like
+  // `@everyone`, they sit OUTSIDE explicit-subset management. So a managed role a member holds but
+  // desired omits must NOT become a removal (that would refuse the whole apply on a booster role).
+  // An EXPLICIT attempt to ADD a managed role still surfaces via guard (infeasible). ADR-005.
+  const managedRoleIds = new Set(live.roles.filter((r) => r.managed).map((r) => r.id));
+  const liveMemberById = new Map(live.members.map((m) => [m.userId, m]));
+  for (const dMember of desired.members) {
+    const liveMember = liveMemberById.get(dMember.id);
+    if (liveMember === undefined) {
+      changes.push({ kind: 'missing-target', targetType: 'member', id: dMember.id });
+      continue;
+    }
+    const liveSet = new Set(liveMember.roleIds);
+    const desiredSet = new Set(dMember.roleIds);
+    // delta vs live; live/desired both exclude @everyone, so no special-casing needed.
+    const rolesAdded = dMember.roleIds.filter((r) => !liveSet.has(r));
+    const rolesRemoved = liveMember.roleIds.filter(
+      (r) => !desiredSet.has(r) && !managedRoleIds.has(r),
+    );
+    if (rolesAdded.length > 0 || rolesRemoved.length > 0) {
+      changes.push({ kind: 'member-roles', userId: dMember.id, rolesAdded, rolesRemoved });
     }
   }
 

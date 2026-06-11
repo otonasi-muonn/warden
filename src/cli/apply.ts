@@ -76,7 +76,7 @@ async function main(): Promise<number> {
     console.log('\n========== warden apply ==========');
     printPreview(diff, report);
     console.log(
-      '\n※ 注意: guard の「異常なし」は既知ルールの範囲内（網羅保証ではない）。overwrite の bit クリア挙動・@everyone への影響は live smoke 未接地 — 本番ギルドで --confirm する前に使い捨てギルドで確認してください。',
+      '\n※ 注意: guard の「異常なし」は既知ルールの範囲内（網羅保証ではない）。member.roles.add/remove・role 絶対値・overwrite null クリアは実観測で接地済みだが、@everyone への影響・部分失敗の中間状態は live smoke 未接地 — 本番ギルドで --confirm する前に使い捨てギルドで確認してください。',
     );
 
     // ── Hard gate (ADR-001) ──────────────────────────────────────────────────

@@ -22,6 +22,8 @@ export interface DjsRole {
   readonly id: Snowflake;
   readonly permissions: DjsBitField;
   readonly position: number;
+  /** discord.js `Role.managed` — true for integration/bot-owned and premium-subscriber roles. */
+  readonly managed: boolean;
   /** discord.js `Role.name` — display-only; optional so test stubs need not supply it. */
   readonly name?: string;
 }
@@ -76,6 +78,7 @@ export const mapRole = (r: DjsRole): RoleSnapshot => ({
   id: r.id,
   permissions: String(r.permissions.bitfield),
   position: r.position,
+  managed: r.managed,
   ...(r.name !== undefined ? { name: r.name } : {}),
 });
 

@@ -19,9 +19,14 @@ const snapshot: GuildSnapshot = {
   ownerId: 'owner',
   fetchedAt: '2026-06-04T00:00:00.000Z',
   roles: [
-    { id: 'g', position: 0, permissions: dec('ViewChannel', 'SendMessages', 'ReadMessageHistory') },
-    { id: 'admin', position: 5, permissions: dec('Administrator') },
-    { id: 'r1', position: 1, permissions: '0' },
+    {
+      id: 'g',
+      position: 0,
+      permissions: dec('ViewChannel', 'SendMessages', 'ReadMessageHistory'),
+      managed: false,
+    },
+    { id: 'admin', position: 5, permissions: dec('Administrator'), managed: false },
+    { id: 'r1', position: 1, permissions: '0', managed: false },
   ],
   members: [
     { userId: 'u1', roleIds: ['r1'] },
@@ -81,7 +86,7 @@ describe('snapshotToGuild — decimal-string snapshot → domain Guild', () => {
       id: 'g',
       ownerId: 'owner',
       fetchedAt: '2026-06-04T00:00:00.000Z',
-      roles: [{ id: 'g', position: 0, permissions: '0', name: '@everyone' }],
+      roles: [{ id: 'g', position: 0, permissions: '0', managed: false, name: '@everyone' }],
       members: [{ userId: 'u1', roleIds: [], displayName: 'Alice' }],
       channels: [{ id: 'c1', type: 'text', overwrites: [], name: 'general' }],
     });

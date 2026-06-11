@@ -32,11 +32,22 @@ export interface DesiredChannel {
   readonly overwrites: readonly DesiredOverwrite[];
 }
 
-/** The validated desired state: an explicit subset of roles/channels to manage. */
+/**
+ * A managed member's TARGET role set (ADR-005). `roleIds` is the ABSOLUTE desired set of role
+ * ids the member should hold (NOT a delta — diff derives add/remove vs live). `@everyone`
+ * (id === guildId) is implicit and must NOT be listed.
+ */
+export interface DesiredMember {
+  readonly id: Snowflake;
+  readonly roleIds: readonly Snowflake[];
+}
+
+/** The validated desired state: an explicit subset of roles/channels/members to manage. */
 export interface ParsedDesired {
   readonly guildId: Snowflake;
   readonly roles: readonly DesiredRole[];
   readonly channels: readonly DesiredChannel[];
+  readonly members: readonly DesiredMember[];
 }
 
 // ---------------------------------------------------------------------------
@@ -135,6 +146,39 @@ function parseChannel(raw: unknown, index: number): DesiredChannel {
   return { id, overwrites: parsedOverwrites };
 }
 
+/** Parse a raw member entry and return a `DesiredMember`. */
+function parseMember(raw: unknown, index: number, guildId: Snowflake): DesiredMember {
+  const ctx = `members[${String(index)}]`;
+  if (!isPlainObject(raw)) {
+    throw new Error(`warden: ${ctx} must be a plain object`);
+  }
+  const { id, roleIds } = raw;
+  if (typeof id !== 'string' || id === '') {
+    throw new Error(`warden: ${ctx}.id must be a non-empty string`);
+  }
+  if (!Array.isArray(roleIds)) {
+    throw new Error(`warden: ${ctx}.roleIds must be an array of role ids`);
+  }
+  const seen = new Set<string>();
+  const result: Snowflake[] = [];
+  for (const rid of roleIds) {
+    if (typeof rid !== 'string' || rid === '') {
+      throw new Error(`warden: ${ctx}.roleIds contains a non-string or empty id`);
+    }
+    if (rid === guildId) {
+      throw new Error(
+        `warden: ${ctx}.roleIds must not include @everyone (id === guildId "${guildId}") — it is implicit and unmanageable`,
+      );
+    }
+    if (seen.has(rid)) {
+      throw new Error(`warden: ${ctx}.roleIds has duplicate role id "${rid}"`);
+    }
+    seen.add(rid);
+    result.push(rid);
+  }
+  return { id, roleIds: result };
+}
+
 // ---------------------------------------------------------------------------
 // Public API
 // ---------------------------------------------------------------------------
@@ -156,7 +200,7 @@ export function parseDesired(raw: unknown): ParsedDesired {
   }
 
   // --- guildId ---
-  const { guildId, roles: rawRoles, channels: rawChannels } = raw;
+  const { guildId, roles: rawRoles, channels: rawChannels, members: rawMembers } = raw;
   if (typeof guildId !== 'string' || guildId === '') {
     throw new Error(
       `warden: guildId must be a non-empty string, got ${guildId === undefined ? 'undefined' : JSON.stringify(guildId)}`,
@@ -195,5 +239,21 @@ export function parseDesired(raw: unknown): ParsedDesired {
     channels.push(channel);
   }
 
-  return { guildId, roles, channels };
+  // --- members ---
+  const membersInput: unknown = rawMembers === undefined ? [] : rawMembers;
+  if (!Array.isArray(membersInput)) {
+    throw new Error(`warden: members must be an array`);
+  }
+  const seenMembers = new Set<string>();
+  const members: DesiredMember[] = [];
+  for (let i = 0; i < membersInput.length; i++) {
+    const member = parseMember(membersInput[i], i, guildId);
+    if (seenMembers.has(member.id)) {
+      throw new Error(`warden: duplicate member id "${member.id}"`);
+    }
+    seenMembers.add(member.id);
+    members.push(member);
+  }
+
+  return { guildId, roles, channels, members };
 }

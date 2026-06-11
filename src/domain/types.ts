@@ -8,6 +8,13 @@ export interface Role {
   readonly id: Snowflake;
   readonly permissions: PermissionSet;
   readonly position: number;
+  /**
+   * True for Discord-managed roles: integration/bot-owned roles and the premium-subscriber
+   * (booster) role. These CANNOT be manually assigned or removed via the API. Read ONLY by the
+   * operation layer's feasibility guard (M5/ADR-005) — the engine/analysis never read it
+   * (it is irrelevant to permission CALCULATION, only to whether a role ASSIGNMENT is possible).
+   */
+  readonly managed: boolean;
   /** Display name (e.g. "Moderator"). DISPLAY-ONLY — the engine never reads it; absent ⇒ UI falls back to id. */
   readonly name?: string;
 }
