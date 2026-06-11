@@ -1,7 +1,7 @@
 # ADR-002 — M6 AI 監査層（曖昧リスクの LLM 発見・read-only）
 
 - **ID / Date:** ADR-002 / 2026-06-11
-- **Status:** Accepted
+- **Status:** Superseded-by ADR-003（通信経路を「warden 自前の Anthropic API 呼び出し・鍵必要」→「Claude Code 用リポジトリ Skill・鍵不要」に変更。仮名化と read-only・助言扱いは ADR-003 が継承）
 - **Axis:** ルール（M4 の AN-\*）で落とせない**曖昧な権限リスク**の発見力を、**プライバシー（仮名化・ZDR）**と**信頼性（ハルシネーションで誤誘導しない）**を壊さず足す。For: サーバー管理者（最終判断は人間）。
 - **Decision:** M6 = **仮名化した構造グラフ全体**（全ロール・権限ビット・階層・全上書き・全メンバーのロール保有関係。ユーザー id・表示名・ロール/チャンネル名は安定仮名 `Member_A1`/`Role_X`/`Channel_Y` に置換、権限ビット名は実物のまま）+ **M4 の確定 findings を「既知」文脈**として、**Anthropic API（Opus 4.8・ZDR）**へ**単一呼び出し**（adaptive thinking）。**構造化出力**（`output_config.format`）で `{title, severity, 根拠の仮名 id[], rationale, 確認手順}` を強制し、ローカル対応表で**実名復号**して提示。LLM 出力は**助言**（確定でない）。
 - **Context / problem:** sekkei §5.6 / §10 判断3 / 第4段階（**任意**）。M4 の網羅外の曖昧リスク（複数ロールの権限蓄積・組織構造に合わない例外ロール等）。read-only。warden は TS → `@anthropic-ai/sdk`。**ZDR は Opus 4.8 で可・Fable 5 は不可**（claude-api 接地）。
@@ -24,3 +24,4 @@
 
 - [2026-06-11] Proposed by Claude（ai-dlc 壁打ち）
 - [2026-06-11] Accepted — ユーザーが 3 決定を選択（ZDR API(Opus 4.8) / M4 findings を渡す / 構造化+証拠+助言）
+- [2026-06-11] Superseded by ADR-003 — ユーザーが「鍵を張る必要すらない／このリポジトリ依存の Skill を作れば AI がサーバー管理を担える」と方針転換。通信経路を warden 自前の API 呼び出し（別課金枠・鍵必要）から Claude Code 用リポジトリ Skill（鍵不要・LLM は Claude Code 本体）へ変更。仮名化（実名を LLM コンテキストに出さない）・read-only・助言扱い・M4 findings を既知文脈に渡す方針は ADR-003 が継承。
