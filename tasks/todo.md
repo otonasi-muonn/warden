@@ -252,3 +252,35 @@
 | owner/自己昇格の edge            | bot が guild owner の場合の `role-above-bot` 免除（偽陽性）／bot 自身ロールへの自己昇格チェック                                             | 低     | Slice A      |
 | `plan` 終了コード                | 危険警告・新規異常がある場合に非ゼロ終了（CI 連携用）。現状は infeasible のみ非ゼロ                                                         | 低     | Slice A      |
 | sekkei backport                  | §8 認証延期・§9 第3段階・M 番号体系を sekkei に反映（docs 負債）                                                                            | 低     | —            |
+
+---
+
+# M5 Slice B — 構造変更の実書き込み（apply）
+
+> ADR: `docs/decisions/ADR-001-m5-slice-b-structure-write-apply.md`。bot トークンで構造変更（ロール権限ビット・
+> チャンネル上書き）を実適用。書き込みの絶対値は Slice A の `apply-in-memory`（desired Guild）から取る。
+
+- [x] Gate A: `fetch/apply-source.ts`（desired 絶対値を push・**停止+再 plan**）。stub client 契約テスト 9（exact 引数・順序・停止・防御分岐）。100% lines
+- [x] Gate B: `cli/apply.ts`（**dry 既定・`--confirm` で書込・infeasible は hard 拒否・requiresTwoStepConfirm は `--confirm-dangerous` 必須**）。`cli/preview.ts` に plan/apply 共有描画を抽出（DRY）
+- [x] Gate C: `package.json`(`apply`)・ADR-001（4 決定 + judge + 既知制約）
+- [x] Gate D: レビュー（final-architect A / devils-advocate 条件付き）・`npm run check` 緑・apply-source cov 100%・mutation 不変（IO は対象外）
+- [ ] **live smoke（人手・token + 使い捨てギルド要・未実施）**
+
+## レビュー (M5 Slice B)
+
+- **成果**: 構造変更の**実書き込み**（`npm run apply -- <guildId> <file> [--confirm] [--confirm-dangerous]`）。read-only の `plan` と対になる write 経路。**bot トークンで可**（OAuth2 不要）。340+ passed / apply-source 100% lines / 機械ゲート緑。
+- **設計の芯**: 書き込みの絶対値を `apply-in-memory` の desired Guild から取り（change list は対象特定のみ）、`setPermissions`/`permissionOverwrites.edit` の絶対値性で**冪等**。副作用は `apply-source.ts`（IO）に隔離、`operate/**` は無改変・discord.js 非依存を eslint で機械強制。
+- **hard gate（ADR-001）**: `infeasible` 非空→**書かずに中止**、`--confirm` 無し→dry、`requiresTwoStepConfirm`→`--confirm-dangerous` 必須。devils-advocate がゲート順序を精査し「`--confirm` 単独で危険変更は書けない」を確認。
+- **較正**: `apply-source`（IO）は契約 stub + smoke、`apply`/`preview`（CLI/表示）は coverage 除外 + smoke。engine 級は純粋 `operate/**` のまま（IO は mutation 対象外）。
+- **レビューが未接地の仮定を HIGH で指摘（粗探しの価値）**: `permissionOverwrites.edit` の `null` が実 Discord で「中立化」か「無変更」か未接地（Tier2/Tier3 矛盾）。stub では効果検証不能 → **本番 `--confirm` 前の live smoke を必須ゲート化**し、`apply` 出力にも caveat を表示。「ドキュメント読みだけで埋めない」を貫く。
+- **honest scoping**: live smoke（token + 使い捨てギルド要）は実行環境的に不可のため**未実施**。決定論部分（change→API 呼び出し・停止・ゲート）は stub + ユニットで接地済み。実書き込みの接地は人手 live smoke に委ねる（M2/M3/M4 と同じ方針）。
+
+## 残課題（Slice B・DoD 付き）
+
+| 項目                             | 完了条件                                                                                                                                                           | 優先度 | 依存         |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------ | ------------ |
+| live smoke: null クリア接地      | 使い捨てギルドで「live で allow 済みビットを desired から外す→`apply --confirm`→再読込で消えている」を観測。消えなければ apply-source を修正（delete+recreate 等） | 高     | apply-source |
+| live smoke: @everyone / 危険変更 | @everyone への変更・`--confirm-dangerous` 経路を使い捨てギルドで実適用し挙動確認                                                                                   | 中     | apply-source |
+| live smoke: 部分失敗の中間状態   | 依存 2 変更の途中失敗を再現し、停止+再 plan で安全収束を確認。危険な中間状態の運用ガイド                                                                           | 中     | apply-source |
+| 安全な適用順序                   | 依存変更（grant→revoke 等）の中間状態を最小化する順序、または順序非依存性の保証                                                                                    | 低     | apply-source |
+| 第3段階 / コマンド書き込み       | メンバーのロール付与・剥奪（第3段階）/ コマンド権限書き込み（OAuth2）。本 Slice 範囲外                                                                             | 低     | —            |
