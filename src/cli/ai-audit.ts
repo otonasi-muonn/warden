@@ -1,24 +1,18 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
 import { Client, Events, GatewayIntentBits } from 'discord.js';
 import { analyzeGuild } from '../analysis/analyze.js';
-import { pseudonymize } from '../ai-audit/pseudonymize.js';
-import { serializeAuditPayload, serializeMapping } from '../ai-audit/serialize.js';
+import { serializeAuditPayload } from '../ai-audit/serialize.js';
 import { fetchGuildSnapshot } from '../fetch/discord-source.js';
 import { snapshotToGuild } from '../fetch/snapshot.js';
 
 /**
- * 読み取り専用 CLI: ライブ guild を取得し、M4 異常検出 → 仮名化 → LLM 用ペイロードを stdout へ出力 (M6)。
- * プライバシー設計: 実 id・実名を含む対応表はローカルの `reports/ai-audit-mapping.json` へのみ書き、
- * stdout には仮名化済みペイロードだけを流す (LLM へ渡せる)。
- * 復号は `npm run ai-audit-restore` でローカルに行う。
+ * 読み取り専用 CLI: ライブ guild を取得し、M4 異常検出を済ませた上で、
+ * **実名を含む**権限構造 + 既知 findings の監査ペイロードを stdout へ出力する (M6・ADR-004)。
+ * Claude Code (LLM 本体・API 鍵不要) がこの payload を読んで曖昧リスクを助言する。
+ * Discord へは一切書き込まない。構造変更は別途 plan→apply の人間ゲートを通す。
  * Smoke-only — ユニットテスト対象外。
  *
  *   npm run ai-audit -- <guildId>
  */
-
-// cwd-based (npm run sets cwd to the repo root), matching ai-audit-restore.ts and the other CLIs.
-const MAPPING_PATH = resolve('reports/ai-audit-mapping.json');
 
 async function main(): Promise<number> {
   process.loadEnvFile();
@@ -45,22 +39,7 @@ async function main(): Promise<number> {
   try {
     const guild = snapshotToGuild(await fetchGuildSnapshot(client, guildId));
     const { findings } = analyzeGuild(guild, { complete: true });
-    const result = pseudonymize(guild, findings);
-
-    // 対応表をローカルに保存 (LLM へは渡さない)
-    mkdirSync(dirname(MAPPING_PATH), { recursive: true });
-    writeFileSync(MAPPING_PATH, serializeMapping(result.mapping), 'utf8');
-
-    // 仮名化済みペイロードのみ stdout へ (パイプ / Claude Code へ渡す用)
-    console.log(serializeAuditPayload({ graph: result.graph, findings: result.findings }));
-
-    // 対応表の場所と取り扱い注意をオペレーターへ通知
-    console.error(
-      `[ai-audit] 対応表を書き込みました: ${MAPPING_PATH}\n` +
-        '  この file には実名・実 id が含まれます。LLM (Claude Code) へは絶対に渡さないでください。\n' +
-        '  実名の復元は: npm run ai-audit-restore -- <LLM出力ファイル>',
-    );
-
+    console.log(serializeAuditPayload(guild, findings));
     return 0;
   } finally {
     await client.destroy();

@@ -2,7 +2,7 @@
 
 - **ID / Date:** ADR-003 / 2026-06-11
 - **Supersedes:** ADR-002（自前 Anthropic API 呼び出し案。仮名化・read-only・助言扱い・M4 findings を既知文脈に渡す方針は本 ADR が継承し、通信経路だけを差し替える）
-- **Status:** Accepted
+- **Status:** Accepted（**仮名化の決定のみ ADR-004 で supersede** — 鍵不要 Skill・read-only・助言扱い・apply 人間ゲート・M4 を既知文脈に渡す、は引き続き有効。仮名化／対応表／復号 CLI／read-deny は ADR-004 で撤去）
 - **Axis:** ルール（M4 の AN-\*）で落とせない**曖昧な権限リスク**の発見力を、**プライバシー（実名を LLM に出さない）**・**信頼性（ハルシネーションで誤誘導しない・read-only）**・**運用コスト（別課金枠の API 鍵を要さない）**を壊さず足す。For: warden を Claude Code で運用するサーバー管理者（最終判断は人間）。
 - **Decision:** M6 を **warden 自前の LLM 呼び出し（ADR-002）から、Claude Code 用のリポジトリ依存 Skill へ転換**する。LLM は **Claude Code 本体**が務め、warden は鍵もネットワーク送信も持たない。フローは純粋コア + 2 つのローカル CLI + Skill で構成する:
   1. `npm run ai-audit -- <guildId>` … 実 guild を読み（既存 fetch 層）→ `analyzeGuild(guild,{complete:true})` で M4 findings を得る → **仮名化**（ユーザー id・表示名・ロール/チャンネル名を安定仮名 `Member_1`/`Role_1`/`Channel_1`（kind 別連番）に置換、権限ビット名は実物のまま）→ **実名↔仮名の対応表をローカルの gitignore 済みファイル（`reports/ai-audit-mapping.json`）に書き出す**（LLM コンテキストには載せない）→ **仮名化済みの監査プロンプト**（仮名構造グラフ + M4 既知 findings）を標準出力に出す。

@@ -66,9 +66,10 @@ Discord 権限管理支援ツール。設計書は `docs/sekkei.md`、中核ア�
 bot token で `plan`（dry-run プレビュー）→ `apply --confirm`（書込）。dry 既定・hard gate・書込の核心挙動は実観測で接地
 （ADR `docs/decisions/ADR-001-m5-slice-b-structure-write-apply.md`）。
 / **AI 監査（M6・§5.6・鍵不要のリポジトリ Skill）**＝M4 で落とせない曖昧リスクを Claude Code（LLM 本体・API 鍵不要）に
-発見させる閲覧/助言層。warden が**仮名化してから**渡し（実名↔仮名の対応表は LLM コンテキスト外のローカル gitignore ファイル・
-復号は別 CLI）、所見は助言・構造変更は人間ゲートの plan→apply を通す（Skill は apply を自動実行しない）。純粋コア
-`src/ai-audit/**`（pseudonymize/serialize/restore）は engine 級（100%cov + mutation + eslint で discord.js 非依存）、
-**privacy 不変条件＝仮名化ペイロードに実 id/実名を一切含めない**を property + mutation で機械保証（ADR `docs/decisions/ADR-003-m6-ai-audit-skill.md`）。
+発見させる閲覧/助言層。guild の権限構造（**実名 + 権限フラグ名**）+ M4 findings を `npm run ai-audit -- <guildId>` で
+stdout に出し、Claude Code が読んで助言する。**名前は意図を読むシグナルなのでそのまま渡す**（Discord 表示名はハンドルで
+PII でなく自分のサーバー監査前提＝仮名化は ADR-004 で撤去）。所見は助言・構造変更は人間ゲートの plan→apply を通す
+（Skill は apply を自動実行しない）。`src/ai-audit/serialize.ts` は純粋な payload 整形（display 級＝通常テスト・eslint で
+discord.js 非依存は維持）、CLI は coverage 除外 + smoke（ADR `docs/decisions/ADR-004-m6-drop-pseudonymization.md`）。
 次マイルストーン: 認証ゲート（M3.5）/ メンバー操作（第3段階）。
 権限ビットはチャンネル/ギルド + コマンド。**メンバーのロール付与/剥奪（第3段階）・コマンド権限の書き込み（OAuth2）は範囲外**。

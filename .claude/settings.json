@@ -1,8 +1,0 @@
-{
-  "permissions": {
-    "deny": [
-      "Read(reports/ai-audit-mapping.json)",
-      "Read(**/reports/ai-audit-mapping.json)"
-    ]
-  }
-}

@@ -342,3 +342,16 @@ gitignore file）・**apply は人間ゲート**（Skill は助言まで・自�
 | 品質 eval（人手）             | 仮名ペイロードを実際に Claude Code で監査し、曖昧リスク発見の有用性・ハルシネーション率を評価              | 中     | Skill     |
 | Discord Developer Policy 整合 | GUILD_MEMBERS 特権インテントでのメンバーリスト取得・ローカル永続化が申告目的と整合するか人間が現行版で確認 | 中     | —         |
 | 敵対的検証パス                | ハルシネーションが実用上問題なら所見の敵対的検証パスを追加（ADR-003 Revisit）                              | 低     | 品質 eval |
+
+## M6 改訂 — 仮名化を完全撤去（ADR-004）
+
+実装・多層レビュー後にユーザーが再考し、**仮名化を撤去**して実名で監査する方針に転換。理由: (1) Discord 表示名はハンドル名で法的 PII でなく、自分のサーバー監査では AI に見せても実害が薄い（Claude Code は既に全コード/出力を送っている）。(2) 仮名化が**監査品質と運用を両方損なう** — 仮名グラフは M4 ルールが見ているものに近く、AI の強みは名前の意味を読むこと。さらに「特定ユーザーの権限がおかしい」調査時に実名↔仮名の齟齬が出る。
+
+- **撤去**: `src/ai-audit/{pseudonymize,restore}.ts`・`src/cli/ai-audit-restore.ts`・`.claude/settings.json`(read-deny)・仮名化テスト 3 本。vitest 100%閾値・stryker mutate から `src/ai-audit/**` を除外。`ai-audit-restore` script 削除。
+- **簡素化**: `src/ai-audit/serialize.ts` = `serializeAuditPayload(guild, findings)`（実名 + フラグ名 + M4 findings の読みやすい JSON・display 整形＝通常テスト）。`src/cli/ai-audit.ts` は fetch→M4→payload を stdout のみ。
+- **維持**: 鍵不要 Skill・read-only・助言扱い・apply 人間ゲート（Skill は apply 自動実行しない）・M4 findings を既知文脈に渡す・eslint で discord.js 非依存。
+- **実機確認済み**（撤去前）: `npm run ai-audit` がテストサーバーで動作・payload に本物 ID ゼロ・restore 往復成功を観測（その上で撤去判断）。
+- **ゲート**: `npm run check` 緑（349 passed）・coverage 全閾値クリア。
+- ADR-004 で ADR-003 の仮名化決定のみ supersede。
+- **旧『残課題（M6・DoD 付き）』表の無効化**: 「deny ルールの実機検証」「live smoke（仮名化版）」「品質 eval（仮名前提）」「敵対的検証パス（仮名所見）」は仮名化撤去で**前提消滅＝無効**（deny ルール `.claude/settings.json` ごと削除）。撤去後の有効な残課題は: ①Discord Developer Policy×GUILD_MEMBERS の整合を人間が再確認（実名化で重要度↑・ADR-004 escalate 継承） ②`sekkei.md` §5.6/§10 判断3 が仮名化記述のまま（ユーザーの「sekkei は触らず」既定方針に従い未修正・ADR-004 が真値） ③実名 payload の品質 eval（人手）。
+- **撤去後 live smoke 済み [OBSERVED 2026-06-11]**: `npm run ai-audit -- <testGuild>` がテストサーバーで valid JSON（roles6/members4/channels4・everyoneRoleId===guildId・perms は全てフラグ名文字列・bigint 無し・M4 findings3 件・実名あり）を出力。撤去後配線を実機接地。

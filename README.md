@@ -55,17 +55,17 @@ npm run check   # lint + typecheck + test
   書込の核心挙動（overwrite の null クリア / role の絶対値置換）は実サーバー観測で接地済み。
   **メンバー操作・コマンド権限の書き込みは範囲外**。
 
-- ✅ AI 監査（M6・**鍵不要のリポジトリ Skill・閲覧/助言**。仮名化してから Claude Code に見せ、実名↔仮名の対応表は
-  LLM コンテキスト外のローカル gitignore ファイルに置く。ADR [`docs/decisions/ADR-003-m6-ai-audit-skill.md`](docs/decisions/ADR-003-m6-ai-audit-skill.md)）
+- ✅ AI 監査（M6・**鍵不要のリポジトリ Skill・閲覧/助言**。guild の権限構造 + M4 findings を Claude Code に渡して
+  曖昧リスクを助言させる。ADR [`docs/decisions/ADR-004-m6-drop-pseudonymization.md`](docs/decisions/ADR-004-m6-drop-pseudonymization.md)）
 
   ```bash
-  npm run ai-audit -- <guildId>                          # 仮名化した監査ペイロードを stdout へ（対応表はローカルへ）
-  npm run ai-audit-restore -- <aiFindingsFile> [mapping]  # LLM の仮名所見をローカルで実名に復号
+  npm run ai-audit -- <guildId>   # 権限構造(実名+権限)+M4 findings の監査ペイロードを stdout へ
   ```
 
-  ルールベース（M4 の AN-\*）で落とせない**曖昧な権限リスク**を Claude Code（＝LLM 本体・別途 API 鍵不要）に
-  発見させる補助層。warden が**仮名化してから**渡すので LLM は実 id/実名を見ない。`reports/ai-audit-mapping.json`
-  （実名・実 id を含む）は **gitignore 済み**・監査後は削除推奨（個人データ）。所見は**助言**で、構造変更は
-  必ず人間ゲートの `plan`→`apply` を通す（Skill は apply を自動実行しない）。Skill: `.claude/skills/warden-permission-audit/`。
+  ルールベース（M4 の AN-\*）で落とせない**曖昧な権限リスク**（"Muted" ロールが発言可・名前と権限の不一致・
+  複数ロールの権限蓄積など）を Claude Code（＝LLM 本体・別途 API 鍵不要）に発見させる補助層。**名前は意図を読む
+  シグナルなのでそのまま渡す**（Discord 表示名はハンドルで PII でなく、自分のサーバー監査前提・ADR-004）。所見は
+  **助言**で、構造変更は必ず人間ゲートの `plan`→`apply` を通す（Skill は apply を自動実行しない）。
+  Skill: `.claude/skills/warden-permission-audit/`。
 
 - ⬜ 認証ゲート（M3.5）/ メンバー操作（第3段階）/ コマンド権限書込（OAuth2）
