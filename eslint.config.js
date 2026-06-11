@@ -35,8 +35,8 @@ export default tseslint.config(
     },
   },
   {
-    // Architectural guardrail: the engine/domain/operate core stays pure — no discord.js runtime.
-    files: ['src/engine/**/*.ts', 'src/domain/**/*.ts', 'src/operate/**/*.ts'],
+    // Architectural guardrail: the engine/domain/operate/ai-audit core stays pure — no discord.js runtime.
+    files: ['src/engine/**/*.ts', 'src/domain/**/*.ts', 'src/operate/**/*.ts', 'src/ai-audit/**/*.ts'],
     rules: {
       'no-restricted-imports': [
         'error',

@@ -294,3 +294,51 @@
 - [2026-06-11] **role.setPermissions 絶対値接地 [OBSERVED]**: `setPermissions([ViewChannel])` で既存 AddReactions が
   消えること（REPLACE）を test サーバーで観測（`scripts/observe-role-setperms.ts`・一時ロールで検証→削除）。
   → apply の 2 write 原始（overwrite null クリア / role 絶対値）が両方接地。@everyone も同機構。残: 部分失敗の中間状態（stub 済・人手保留可）。
+
+---
+
+# M6 — AI 監査層（鍵不要のリポジトリ Skill・仮名化・read-only / ADR-003）
+
+ルールベース（M4 の AN-\*）で落とせない**曖昧な権限リスク**を LLM で発見する補助層。sekkei §5.6 第4段階（任意）。
+**鍵不要**（LLM は Claude Code 本体）・**仮名化してから見せる**（実 id↔仮名↔実名の対応表は LLM コンテキスト外のローカル
+gitignore file）・**apply は人間ゲート**（Skill は助言まで・自動書き込み禁止）・**read-only**。
+
+## ゲート（着地状況）
+
+- [x] **純粋コア（engine 級・メイン実装）**: `src/ai-audit/pseudonymize.ts`（実 guild + M4 findings → 仮名 graph + 仮名 findings + 対応表）/ `serialize.ts`（決定論 LLM ペイロード + 対応表 ser/de・fail-loud parse）/ `restore.ts`（仮名→実 id/名・未知仮名は `known:false`・fail-loud parse）。**100% lines/funcs/branches**（lcov 実測 28/28・38/38・35/35）。
+- [x] **privacy 不変条件テスト（メイン・安全契約）**: property「LLM ペイロードに実 id・実名が一切現れない」+ 全単射 + 仮名被覆（restore 可逆）+ 決定論 + 対応表 round-trip。45 tests（pseudonymize/serialize/restore）緑。
+- [ ] **IO 配線（Sonnet 委譲・進行中）**: `src/cli/ai-audit.ts`（read → M4 → 仮名化 → 対応表をローカル gitignore へ → ペイロードを stdout）/ `src/cli/ai-audit-restore.ts`（対応表 + 仮名 findings → 実名 findings を stdout）。CLI は coverage 除外 + smoke。
+- [x] **Skill（メイン・layer-3 英語）**: `.claude/skills/warden-permission-audit/SKILL.md`。3 ステップ統括 + **対応表を読まない**・**apply 自動実行禁止**・**助言扱い**を hard rule で明記。
+- [ ] **設定（Sonnet 委譲・進行中）**: vitest thresholds / stryker mutate / eslint no-restricted-imports に `src/ai-audit/**` 追加、package.json scripts。
+- [ ] **機械ゲート（メイン・最終）**: `npm run check` + `test:cov`（ai-audit 100%）+ `mutation`（≥90%）緑で裏取り（全会一致は黄）。
+- [ ] **レビュー**: `devils-advocate`（必須）+ `multi-perspective-reviewer`（privacy クリティカル）+ `compliance-judge`（個人データ＝表示名/ id を扱うため該当）+ `final-architect`（PR 前）。
+
+## 残課題（DoD 付き）
+
+| 項目               | 完了条件                                                                                                  | 優先度 | 依存      |
+| ------------------ | --------------------------------------------------------------------------------------------------------- | ------ | --------- |
+| 機械ゲート緑       | `npm run check` / `test:cov`（ai-audit 100%）/ `mutation`（≥90%）が緑                                     | 高     | CLI・設定 |
+| live smoke（人手） | 使い捨てギルドで `npm run ai-audit -- <guildId>` → ペイロードに実 id/名が無いことを人手確認・restore 往復 | 中     | CLI       |
+| 品質 eval（人手）  | 仮名ペイロードを実際に Claude Code で監査し、曖昧リスク発見の有用性・ハルシネーション率を人手評価         | 中     | Skill     |
+| 敵対的検証パス     | ハルシネーションが実用上問題なら所見の敵対的検証パスを追加（ADR-003 Revisit）                             | 低     | 品質 eval |
+
+## レビュー (M6) — 着地
+
+- **成果**: M6 AI 監査層を**鍵不要のリポジトリ Skill**として着地。純粋コア `src/ai-audit/**`（pseudonymize/serialize/restore）= **100%cov + mutation 94.05%**、機械ゲート全緑（`npm run check` 393 passed / typecheck / lint）。privacy 不変条件「LLM ペイロードに実 id・実名を含めない」を property + mutation で機械保証。
+- **設計の芯**: 仮名化（全単射・kind 別連番・@everyone は構造印・finding message 破棄）→ 決定論ペイロードを stdout → 対応表は LLM 外のローカル gitignore file → restore は別 CLI（LLM 外）で実名化。apply は M5 の人間ゲートを継承（Skill は自動実行しない）。
+- **多層レビュー（独立 3 体）**:
+  - `multi-perspective-reviewer`（総合 B+）: ADR 誤記（仮名形式/引数順）・`MAPPING_PATH` を cwd 基準へ統一 → **修正済**。
+  - `devils-advocate`: コアの全単射/決定論/置換は堅牢（攻撃失敗）。最大指摘＝「機械的に保証/二重で担保」は誇大 → **ADR 文言を honest に是正**。restore の realName 内仮名トークン二重置換 → **単一パス置換（generic token regex）に修正**（未知トークンは literal 維持＝LLM ハルシネーション耐性も獲得）。
+  - `compliance-judge`（合否なし・人間判断フラグ）: `reports/` gitignore 実効を確認（mapping は ignore・追跡ファイル無し）/ 保持・削除手順を README・SKILL に追記済 / **GUILD_MEMBERS 特権インテントと Discord Developer Policy の整合は人間が現行版で要確認（escalate）**。
+- **ユーザー決定で接地**: privacy ゲートは「対応表の読取だけ deny」を採用 → `.claude/settings.json`（tracked）に `Read(reports/ai-audit-mapping.json)` deny を追加（repo 同梱の code-enforced backstop）。apply の project 全体 deny は M5 運用と衝突するため不採用。Skill は自動起動許可（read-only 助言で apply は別ゲート）。
+- **全会一致は黄→機械検証で裏取り**: 3 レビューの合意は最後に `check`/`test:cov`（ai-audit 100%）/`mutation`（94.05%）で確認してから信頼。
+
+### 残課題（M6・DoD 付き）
+
+| 項目                          | 完了条件                                                                                                   | 優先度 | 依存      |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------- | ------ | --------- |
+| deny ルールの実機検証         | 新規セッションで `reports/ai-audit-mapping.json` を Read しようとして拒否されることを確認                  | 中     | settings  |
+| live smoke（人手）            | 使い捨てギルドで `npm run ai-audit` → ペイロードに実 id/名が無いことを確認・restore 往復                   | 中     | CLI       |
+| 品質 eval（人手）             | 仮名ペイロードを実際に Claude Code で監査し、曖昧リスク発見の有用性・ハルシネーション率を評価              | 中     | Skill     |
+| Discord Developer Policy 整合 | GUILD_MEMBERS 特権インテントでのメンバーリスト取得・ローカル永続化が申告目的と整合するか人間が現行版で確認 | 中     | —         |
+| 敵対的検証パス                | ハルシネーションが実用上問題なら所見の敵対的検証パスを追加（ADR-003 Revisit）                              | 低     | 品質 eval |

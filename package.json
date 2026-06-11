@@ -29,6 +29,8 @@
     "report": "tsx src/cli/report.ts",
     "report-commands": "tsx src/cli/report-commands.ts",
     "audit": "tsx src/cli/audit.ts",
+    "ai-audit": "tsx src/cli/ai-audit.ts",
+    "ai-audit-restore": "tsx src/cli/ai-audit-restore.ts",
     "plan": "tsx src/cli/plan.ts",
     "apply": "tsx src/cli/apply.ts",
     "web": "tsx src/web/main.ts",
