@@ -193,3 +193,62 @@
   **その後 O2.5 を観測**（app 既定 @everyone=拒否＋自前 channel-only の `/o4` → **弾**）→ **(P) per-target で確定**し
   エンジンを訂正、`it.todo` を実テストに昇格、live で `/o4` 弾を再現。**推測で出荷せず、出荷前に観測で閉じた**。
 - **次**: M3.5 認証 / M5 操作層（書き込み・ManageRoles 自己昇格ガード）/ M6 AI 監査。
+
+---
+
+# M5 Slice A — 操作層（構造書き込みの dry-run プレビュー・書き込み無し）
+
+> **書き込みは行わない。** 「望ましい状態（JSON・明示サブセット）」とライブの差分を計算し、3 層の安全評価を付けて
+> CLI でドライラン表示するだけ。実書き込み（`role.setPermissions`/overwrite 編集）＋ OAuth2 ／冪等回復は Slice B（別ゲート）。
+
+- [x] Gate A: `operate/desired.ts`（`parseDesired`・fail-loud 検証）— 100%cov / mutation 95.83%
+- [x] Gate B: `operate/diff.ts`（明示サブセット差分・round-trip property）— 100%cov / **mutation 100%**
+- [x] Gate C: `operate/apply-in-memory.ts`（live コピーへ overlay→desired Guild・純粋）— 100%cov / mutation 94.55%
+- [x] Gate D: `operate/guard.ts`（3 層安全評価）— 100%cov / mutation 90.18%
+- [x] Gate E: vitest(operate 100%)・stryker(operate mutate)・eslint(operate 純度ガード)・package.json(`plan`)
+- [x] Gate F: `cli/plan.ts`（dry-run・書き込み API 非 import）+ scenario 結合（parse→diff→apply→guard で自己昇格を実証）
+- [x] Gate G: `npm run check` 緑 / operate cov 100% / mutation 全体 95.55%・operate 94.90%（全ファイル ≥90）/ E2E 9
+
+## レビュー (M5 Slice A)
+
+- **成果**: 構造書き込み（ロール権限ビット・チャンネル上書き）の**ドライラン・プレビュー層**。`npm run plan -- <guildId> <file.json>`
+  で「差分・強権限警告・新規異常・実行不可」を表示。**334 passed** / operate cov 100% / mutation 95.55%（operate 94.90%・diff 100%）
+  / E2E 9。**書き込みゼロ**（実書き込みは Slice B + OAuth2）。
+- **設計前に docs 整合監査を実施（壁打ち→監査の価値）**: 5 spec を `sekkei.md` と多エージェントで突き合わせ、**確定ドリフト 14 件は
+  すべて「sekkei が陳腐化」方向**（specs/CLAUDE.md は忠実・真値）と判明。これで M5 スコープを鋭く確定 — **構造書き込みのみ・bot
+  トークンで可**（OAuth2 はコマンド権限書き込み専用）・**メンバー付与は第3段階で別物**。sekkei §8 認証要求と M3.5 延期の乖離・第3段階の
+  ロードマップ欠落は既知 doc 負債として記録（本 Slice では未修整）。
+- **安全設計は M4 を全面再利用（DRY・真値の一元化）**: 自己昇格ガードを専用ロジックで書かず、差分をメモリ適用した desired を
+  `analyzeGuild` で再解析し**新規 AN-\* finding を anomaly-delta** として出す。scenario テストが「x に Administrator 付与 → 新規
+  AN-ESCALATION(mod,x)」を parse→diff→apply→guard の実経路で実証。
+- **批判系 2 体が独立に偽陰性 2 件を発見 → 出荷前に修正（粗探しの本領）**:
+  - **S-1**: Layer 1 が overwrite の `allowAdded` のみ検査 → **危険権限の `deny` 剥奪（denyRemoved）で能力が実効化**するのに無警告。
+    AN-OVERBROAD はロール guild 権限基準ゆえ Layer 2 も拾えず二重の false-safe → `union(allowAdded, denyRemoved) ∩ DANGEROUS` に修正
+    （fail-safe で過検出側に倒す）。
+  - **S-2**: `requiresTwoStepConfirm` が dangerWarnings のみ参照 → 新規 HIGH 異常で二段階確認が立たない → `|| newAnomalies.some(high)`
+    を追加（sekkei §5.5 整合）。
+  - docstring の過剰な安全主張（「3 層で安全」「subsume」）を是正し、**完全スナップショット前提**を明記（partial では安全判定が無効）。
+- **mutation の学び**: operate を engine 級（全ファイル ≥90）に。`diff.ts` は実ロジック（4 方向 OR 節を 1 次元ずつ）を撃墜し **100%**。
+  guard の `findingKey` 内部ハッシュ形式（両側に同一適用＝観測不能）・`highestRolePosition` の空→0 フォールバック（position 非負ゆえ
+  −∞ と不可分）は **等価変異としてコード明記**。`Math.max` は複数ロール検証テストで撃墜。
+- **較正を守った**: `src/operate/**` は純粋・安全クリティカル＝engine 級（100%cov + mutation + eslint で discord.js 非依存を機械強制）。
+  CLI `plan.ts` は IO ＝ coverage 除外 + smoke。書き込み API は import すらしない。
+- **分業（トークン節約）**: メイン＝契約（型）+ 安全コア（`diff.ts`/`guard.ts`）の設計・実装・監査。Sonnet サブエージェント＝
+  `desired.ts`/`apply-in-memory.ts`/`plan.ts`/テスト/設定。レビュー陣（devils-advocate + final-architect + multi-perspective）は
+  互いの出力を見ずに並列起動。
+- **CI 未検証点**: GitHub Actions はローカル実行不可。`check`/`test:cov`/`mutation`/`e2e` はローカルで緑を確認済み。
+- **live 未実施**: `npm run plan` の実サーバー smoke（dry-run 表示）は token 必要のため未実施。純粋経路は scenario + unit で接地済み。
+
+## 残課題（Slice B 以降・DoD 付き）
+
+| 項目                             | 完了条件                                                                                                                                    | 優先度 | 依存         |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ------ | ------------ |
+| 実書き込みアダプタ               | `fetch/apply-source.ts` が `role.setPermissions`/`channel.permissionOverwrites.edit` を bot token で適用。live integration smoke で反映確認 | 高     | Slice A      |
+| 冪等な部分失敗回復               | 一部失敗時に成功分を記録→ライブ再読込→diff 再計算→安全に再実行。失敗注入テストで検証                                                        | 高     | apply-source |
+| 二段階確認 UX                    | `requiresTwoStepConfirm` 時に明示確認を要求するフロー（CLI）。確認なしでは書き込まないことをテスト                                          | 高     | apply-source |
+| `evaluateSafety` の完全性引数化  | `complete` を引数で受け、partial 時は「安全判定不能」を report に明示（現状 `true` ハードコード＝plan.ts のみ保証）                         | 中     | Slice A      |
+| channel-overwrite の feasibility | overwrite 編集の権限（当該 ch の Manage Roles・非対称制約）を Layer 3 に追加。feasible 判定→実行時失敗の乖離を解消                          | 中     | apply-source |
+| ドリフト/ TOCTOU                 | 承認時 live と適用時 live の差を検知（apply 直前に再 diff し差があれば中断）                                                                | 中     | apply-source |
+| owner/自己昇格の edge            | bot が guild owner の場合の `role-above-bot` 免除（偽陽性）／bot 自身ロールへの自己昇格チェック                                             | 低     | Slice A      |
+| `plan` 終了コード                | 危険警告・新規異常がある場合に非ゼロ終了（CI 連携用）。現状は infeasible のみ非ゼロ                                                         | 低     | Slice A      |
+| sekkei backport                  | §8 認証延期・§9 第3段階・M 番号体系を sekkei に反映（docs 負債）                                                                            | 低     | —            |

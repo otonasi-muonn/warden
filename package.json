@@ -27,6 +27,7 @@
     "report": "tsx src/cli/report.ts",
     "report-commands": "tsx src/cli/report-commands.ts",
     "audit": "tsx src/cli/audit.ts",
+    "plan": "tsx src/cli/plan.ts",
     "web": "tsx src/web/main.ts",
     "check": "npm run lint && npm run typecheck && npm run test",
     "prepare": "husky"

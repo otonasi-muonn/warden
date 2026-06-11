@@ -36,6 +36,15 @@ export default defineConfig({
           branches: 100,
           statements: 100,
         },
+        // Operation layer (M5): the diff/guard/apply core is pure and safety-critical
+        // (it decides whether a permission change is safe) → engine-grade. The `plan`
+        // CLI is the IO entry point (coverage-excluded, smoke-tested).
+        'src/operate/**/*.ts': {
+          lines: 100,
+          functions: 100,
+          branches: 100,
+          statements: 100,
+        },
         // Calibration by PROPERTY, not directory: `escapeHtml` is pure + security-critical
         // (the web layer's XSS defense) → engine-grade. The rest of src/web is decoration/IO
         // (contract-tested render/routes, smoke/E2E server) and rides the 80% global floor.

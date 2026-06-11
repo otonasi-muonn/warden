@@ -8,7 +8,8 @@
     "src/engine/**/*.ts",
     "src/analysis/**/*.ts",
     "!src/analysis/findings.ts",
-    "src/web/escape.ts"
+    "src/web/escape.ts",
+    "src/operate/**/*.ts"
   ],
   "thresholds": {
     "high": 95,
