@@ -22,7 +22,7 @@ npm run check   # lint + typecheck + test
 
 ## 状態
 
-第1段階（中核・**閲覧**）が一通り完成。書き込み・認証は次段階。
+第1段階（**閲覧**）+ 第2段階（構造変更の**操作層 M5・書き込み**）が完成。認証・メンバー操作・AI 監査は次段階。
 
 - ✅ 開発基盤 + 実効権限計算エンジン（チャンネル/ギルド権限ビット。一次情報＋実サーバーで接地）
 - ✅ 状態取得層（discord.js → ドメイン Guild）+ 読み取り CLI
@@ -42,4 +42,17 @@ npm run check   # lint + typecheck + test
   （認証は M3.5 へ延期）。`GUILD_MEMBERS` インテントが無い場合も 500 にせず degrade 表示する。
   コマンド権限は**公式に解決順位の規定が無い**ため、実サーバー観測（O1–O8）で順位を確定して実装した。
 
-- ⬜ 認証ゲート（M3.5）/ 操作層（M5・書き込み）/ AI 監査（M6）
+- ✅ 操作層（M5・**構造変更の書き込み**。ロール権限ビット・チャンネル上書きを bot token で適用。ADR [`docs/decisions/ADR-001-m5-slice-b-structure-write-apply.md`](docs/decisions/ADR-001-m5-slice-b-structure-write-apply.md)）
+
+  ```bash
+  npm run plan  -- <guildId> <desired.json>                               # dry-run: 差分 + 3 層安全評価（書込無し）
+  npm run apply -- <guildId> <desired.json> --confirm                     # 書込（infeasible は拒否）
+  npm run apply -- <guildId> <desired.json> --confirm --confirm-dangerous # 強い権限変更も含めて書込
+  ```
+
+  既定は dry-run。`--confirm` で初めて書き込み、guard が実行不可（infeasible）を検出したら拒否、強い権限変更
+  （requiresTwoStepConfirm）は `--confirm-dangerous` を要求。失敗時は停止し、再実行で残差分のみ適用（冪等）。
+  書込の核心挙動（overwrite の null クリア / role の絶対値置換）は実サーバー観測で接地済み。
+  **メンバー操作・コマンド権限の書き込みは範囲外**。
+
+- ⬜ 認証ゲート（M3.5）/ メンバー操作（第3段階）/ コマンド権限書込（OAuth2）/ AI 監査（M6）
